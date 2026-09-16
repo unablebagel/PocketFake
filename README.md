@@ -1,14 +1,16 @@
 # DF-Team-K9ines
 
+![Police K9 dog](hero.jpeg)
+
 Photos are organized under `dataset/<source>/<case>/`, with source folders `apple`, `gemini`, `local`, and `samsung`.
 
-Samsung cases are in `dataset/samsung/` (`case_A001` through `case_A010`, excluding `case_A004`):
+Samsung cases are in `dataset/samsung/` (`case_A001` through `case_A009`):
 
 - `case_A003`: unedited control (`original.jpg` only).
 
 `dataset/gemini/case_A001` contains the Gemini magic eraser edit (`edited.jpg`) and its `original.jpg`.
 
-Paired cases contain `original.jpg` and `edited.jpg`, except for the filename noted above.
+Paired cases contain `original.jpg` and `edited.jpg`.
 
 Remove any bottom watermark before analysis.
 
@@ -41,8 +43,8 @@ Use sequential case folders within each source (e.g. `case_A001`, `case_A002`) w
 
 All members should record any inaccuracies, testing difficulties, or tool weaknesses in a `notes.md` file inside the relevant case folder. Include the edit made, command/settings used, expected vs. actual results, and relevant output paths or screenshots (e.g. missed edits, false positives, or missing overlay markings).
 
-- [ ] Investigate missed detection in `dataset/samsung/case_A005`: only a word was edited, making the modification difficult to spot, and the overlay shows no markings.
-- [ ] Evaluate detection of small text edits using Samsung `case_A005`, checking patch size, stride, and detection thresholds against the original image while monitoring false positives on unedited controls.
+- [ ] Investigate missed detection in `dataset/samsung/case_A004`: only a word was edited, making the modification difficult to spot, and the overlay shows no markings.
+- [ ] Evaluate detection of small text edits using Samsung `case_A004`, checking patch size, stride, and detection thresholds against the original image while monitoring false positives on unedited controls.
 
 ### Compare with existing tools
 

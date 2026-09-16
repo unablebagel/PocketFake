@@ -6,7 +6,7 @@
   "generated_at": "2026-09-16T14:11:46.211809+00:00",
   "scope_statement": "This analysis localizes statistical inconsistencies compatible with localized synthesis. It does not identify a specific editing product, prove manipulation, or recover erased content.",
   "image": {
-    "path": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\dataset\\samsung\\case_A005\\edited.jpg",
+    "path": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\dataset\\samsung\\case_A004\\edited.jpg",
     "filename": "edited.jpg",
     "sha256": "59d2dcedf7d01f2939853e09704bbd17405b1ddae62e9b6324b439a64a7d81b2",
     "file_size_bytes": 1391288,
@@ -293560,14 +293560,14 @@
     }
   ],
   "outputs": {
-    "original": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A005\\analysis\\original.png",
-    "heatmap": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A005\\analysis\\heatmap.png",
-    "overlay": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A005\\analysis\\overlay.png",
-    "noise_residual": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A005\\analysis\\noise_residual.png",
-    "noise_heatmap": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A005\\analysis\\noise_heatmap.png",
-    "texture_heatmap": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A005\\analysis\\texture_heatmap.png",
-    "frequency_heatmap": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A005\\analysis\\frequency_heatmap.png",
-    "jpeg_heatmap": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A005\\analysis\\jpeg_heatmap.png",
-    "report": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A005\\analysis\\report.json"
+    "original": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A004\\analysis\\original.png",
+    "heatmap": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A004\\analysis\\heatmap.png",
+    "overlay": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A004\\analysis\\overlay.png",
+    "noise_residual": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A004\\analysis\\noise_residual.png",
+    "noise_heatmap": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A004\\analysis\\noise_heatmap.png",
+    "texture_heatmap": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A004\\analysis\\texture_heatmap.png",
+    "frequency_heatmap": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A004\\analysis\\frequency_heatmap.png",
+    "jpeg_heatmap": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A004\\analysis\\jpeg_heatmap.png",
+    "report": "D:\\SIT\\Digital-Forensics\\DF-Team-K9ines\\output\\samsung\\case_A004\\analysis\\report.json"
   }
 }
