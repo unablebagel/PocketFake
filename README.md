@@ -1,23 +1,58 @@
 # DF-Team-K9ines
 
-original and edited photos in /dataset/case_XXX
+Photos are organized under `dataset/<source>/<case>/`, with source folders `apple`, `gemini`, `local`, and `samsung`.
 
-case001-002 are edited using samsung ai eraser.
+Samsung cases are in `dataset/samsung/` (`case_A001` through `case_A010`, excluding `case_A004`):
 
-case003 is an unedited photo to test how well the tool perform against legitimate photos
+- `case_A003`: unedited control (`original.jpg` only).
 
-case004 is edited using gemini ai magic eraser (google photos). gemini ai magic eraser can be detected by gemini (https://support.google.com/gemini/answer/16722517?hl=en&co=GENIE.Platform%3DAndroid), but im not sure if it can identified what was modified.
+`dataset/gemini/case_A001` contains the Gemini magic eraser edit (`edited.jpg`) and its `original.jpg`.
 
-remember to remove watermark at the bottom if any.
+Paired cases contain `original.jpg` and `edited.jpg`, except for the filename noted above.
 
-# Instructions
-Powershell
+Remove any bottom watermark before analysis.
 
-python -m genedittrace analyze dataset\case_001\edited.jpg `
-  --output output\case_001\analysis
+## Instructions
+
+Run in PowerShell from the repository root:
+
+```powershell
+python -m pip install -r requirements.txt
+
+python -m genedittrace analyze dataset\samsung\case_A001\edited.jpg `
+  --output output\samsung\case_A001\analysis
 
 python -m genedittrace compare `
-  dataset\case_001\edited.jpg `
-  dataset\case_001\original.jpg `
-  --report output\case_001\analysis\report.json `
-  --output output\case_001\comparison
+  dataset\samsung\case_A001\edited.jpg `
+  dataset\samsung\case_A001\original.jpg `
+  --report output\samsung\case_A001\analysis\report.json `
+  --output output\samsung\case_A001\comparison
+```
+
+Replace the source, case, and filename as needed. For `case_A003`, analyze `original.jpg` and skip comparison.
+
+## Things to do
+
+- [ ] @1wannad13: populate `dataset/local/` with original/edited image pairs.
+- [ ] @cwj-axels: add more original/edited image pairs to `dataset/gemini/`.
+- [ ] @reirae: populate `dataset/apple/` with original/edited image pairs.
+
+Use sequential case folders within each source (e.g. `case_A001`, `case_A002`) with `original.jpg` and `edited.jpg`. Run the analysis and comparison commands above for each pair.
+
+All members should record any inaccuracies, testing difficulties, or tool weaknesses in a `notes.md` file inside the relevant case folder. Include the edit made, command/settings used, expected vs. actual results, and relevant output paths or screenshots (e.g. missed edits, false positives, or missing overlay markings).
+
+- [ ] Investigate missed detection in `dataset/samsung/case_A005`: only a word was edited, making the modification difficult to spot, and the overlay shows no markings.
+- [ ] Evaluate detection of small text edits using Samsung `case_A005`, checking patch size, stride, and detection thresholds against the original image while monitoring false positives on unedited controls.
+
+### Compare with existing tools
+
+All members should test their edited images with each tool below and compare the results with GenEditTrace:
+
+- [Hive](https://hivemoderation.com/ai-generated-content-detection)
+- [DeepAI](https://deepai.org/ai-image-detector)
+- [ZeroGPT](https://www.zerogpt.com/ai-image-detector)
+- [Illuminarty](https://app.illuminarty.ai/)
+- [TruthScan](https://truthscan.com/ai-image-detector)
+- [Scanly](https://scanly.co/authenticity)
+
+Record the tool, test date, verdict/score, and any inaccuracies or testing difficulties in each case's `notes.md`, with screenshots where useful. If a tool cannot be tested, note the reason.
