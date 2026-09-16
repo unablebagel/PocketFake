@@ -1,8 +1,8 @@
-"# DF-Team-K9ines" 
+# DF-Team-K9ines
 
-original and edited photos in /samples/case_XXX
+original and edited photos in /dataset/case_XXX
 
-case001-00 are edited using samsung ai eraser.
+case001-002 are edited using samsung ai eraser.
 
 case003 is an unedited photo to test how well the tool perform against legitimate photos
 
