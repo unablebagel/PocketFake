@@ -1,8 +1,9 @@
 # Case A002 Notes
 
 ## Edit Details
-- **Description:** I Erased total of 6 people. 3 people from the left, 2 people in the middle, and 1 person on the rocks on the right
+- **Description:** Erased 6 people across three distinct clusters: 3 individual on the far left, 2 individual in the center ground and 1 on the far-right rocks
 - **Tool:** Google Photos Magic Eraser
+- **Image Fraction Edited:** 1.633%
 
 ## GenEditTrace Metrics
 - **Resolution:** 4000 x 2252
@@ -13,16 +14,19 @@
 - **Recall:** 0.2569
 - **Findings:** Region 6 correctly overlapped the edit region, but several false positive boxes were triggered on smooth/sky background areas.
 
-### Visual & Overlay Observations
-- **True Positives (Boxed):** 2 bounding boxes directly overlap the erased target area on the rock.
-- **Heatmap Hit (Unboxed / Borderline):** The right-center rock area displays noticeable activation on the heatmap, indicating artifact detection, but failed to cross the threshold for a proposed bounding box.
-- **False Positives:** Remaining proposed bounding boxes are concentrated in the sky region due to uniform noise suppression and standard JPEG 8x8 block boundary artifacts.
-- **Forensic Takeaway:** The patch detector successfully captures the generative inpainting footprint on the rock texture, but high false-alarm rates in smooth sky areas indicate a need for adaptive thresholding or a sky-mask filter.
+
+## Visual & Overlay Observations
+
+- **True Positives (Boxed):** Region 5 and Region 6 directly overlap the primary edited clusters, capturing the local inpainting residuals and texture boundary changes.
+- **Heatmap Hit (Unboxed / Borderline):** The heatmap exhibits noticeable signal activation over the center edit zones, indicating that the low-level noise and frequency extractors detected anomalies, even where surrounding local peak scores hovered near or just below the candidate proposal threshold.
+- **Missing Overlay Marking / Missed Edit:** The single individual erased on the far-right rock formation was completely omitted from the final bounding boxes. On the heatmap, this region shows weak to negligible contrast against the surrounding rock texture, demonstrating that the inpainting engine blended the high-frequency surface detail well enough to evade patch thresholding.
+- **False Positives:** The remaining candidate bounding boxes (Regions 1–4, 7+) are clustered across uniform sky areas, triggered by flat noise profiles and regular JPEG 8x8 block boundaries rather than generative manipulation.
+- **Forensic Takeaway:** GenEditTrace effectively identifies multi-person inpainting clusters when texture disruption is pronounced (Regions 5 and 6). However, isolated edits against naturally rough textures (the far-right rock) can slip under the detection threshold, while smooth background regions (sky) continue to suffer from high false-alarm rates.
 
 ## External Benchmark Results
-- **Hive:** 0%/Not AI-generated (Missed edit)
-- **DeepAI:** [Score/Verdict]
-- **ZeroGPT:** [Score/Verdict]
-- **Illuminarty:** [Score/Verdict]
-- **TruthScan:** [Score/Verdict]
-- **Scanly:** [Score/Verdict]
+- **Hive:** 0% AI-Generated image/ 0% Deepfake
+- **DeepAI:** 3% AI Likelihood, Confidence: High, Classification: REAL
+- **ZeroGPT:** 3% AI Likelihood, Confidence: Low, Classification: REAL
+- **Illuminarty:** 0.5% AI Probability
+- **TruthScan:** 3% AI Probability, Confidence: High, Classification: REAL
+- **Scanly:** 90% Authenticity Score (Likely Authentic)
