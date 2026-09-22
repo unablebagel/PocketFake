@@ -24,9 +24,9 @@
 - **Forensic Takeaway:** GenEditTrace effectively identifies multi-person inpainting clusters when texture disruption is pronounced (Regions 5 and 6). However, isolated edits against naturally rough textures (the far-right rock) can slip under the detection threshold, while smooth background regions (sky) continue to suffer from high false-alarm rates.
 
 ## External Benchmark Results
-- **Hive:** 0% AI-Generated image/ 0% Deepfake
-- **DeepAI:** 3% AI Likelihood, Confidence: High, Classification: REAL
-- **ZeroGPT:** 3% AI Likelihood, Confidence: Low, Classification: REAL
-- **Illuminarty:** 0.5% AI Probability
-- **TruthScan:** 3% AI Probability, Confidence: High, Classification: REAL
-- **Scanly:** 90% Authenticity Score (Likely Authentic)
+- **Hive:** 0% AI-Generated image/ 0% Deepfake - Missed edit (Treated entire image as unaltererd).
+- **DeepAI:** 3% AI Likelihood (High Confidence, "REAL") - Missed edit (failed to detect localized generative)
+- **ZeroGPT:** 3% AI Likelihood, (Low Confidence, "REAL") - Missed edit (global classifier overloed pixel manipulation).
+- **Illuminarty:** 0.5% AI Probability Missed Edit ( No localized anomaly  flagged).
+- **TruthScan:** 3% AI Probability, (High Confidence, "Real") - Missed Edit (Clean false negative)
+- **Scanly:** 90% Authenticity Score (Likely Authentic) - Missed edit (Passed EXIF, noise, and ELA checks; only flagged an OS-level file modification time stamp).
