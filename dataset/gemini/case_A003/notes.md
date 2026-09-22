@@ -1,9 +1,9 @@
 # Case A0XX Notes
 
 ## Edit Details
-- **Description:** [Briefly state what was erased/inpainted, where, and how many items/clusters]
-- **Tool:** [e.g., Google Photos Magic Eraser / Samsung Object Eraser / Adobe Firefly]
-- **Image Fraction Edited:** [X.XXX]%
+- **Description:** Erased 2 individuals Far left, 2 Dark car on the road right beside the two individual on their Right, A Bike on the far right near the stairs. 
+- **Tool:** Google Photos Magic Eraser
+- **Image Fraction Edited:** [1.791]%
 
 ## GenEditTrace Metrics
 - **Resolution:** 4000 x 2252
@@ -23,9 +23,9 @@
 - **Forensic Takeaway:** [1-2 sentences summarizing model strengths on this texture vs. failure modes/blind spots]
 
 ## External Benchmark Results
-- **Hive:** [Score]% AI-Generated / [Score]% Deepfake — **Missed edit** (Global pooling diluted localized inpainting).
-- **DeepAI:** [Score]% AI Likelihood (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (Whole-frame classifier failed to flag localized inpainting).
-- **ZeroGPT:** [Score]% AI Likelihood (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (Whole-frame model failed to detect localized generative replacement).
-- **Illuminarty:** [Score]% AI Probability — **Missed edit** (Inpainting footprint did not register as fully synthetic generation).
-- **TruthScan:** [Score]% AI Probability (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (False negative on localized object removal).
-- **Scanly:** [Score]% Authenticity Score ("[Likely Authentic / etc.]") — **Missed edit** (Passed EXIF, noise uniformity, and ELA checks; only flagged [specific finding or minor timestamp warning]).
+- **Hive:** [37.7% AI-Generated Image](https://hivedetect.ai/) / 0% Deepfake (Gemini 3: 29.5%) — **Missed edit** (Sub-threshold score; global classifier diluted the localized inpainting across the untouched frame, failing to flag or localize the edit).
+- **DeepAI:** [3% AI Likelihood](https://deepai.org/) (High Confidence, Classification: "Real") — **Missed edit** (Full-frame model failed to detect localized generative replacement).
+- **ZeroGPT:** [3% AI Likelihood](https://www.zerogpt.com/ai-image-detector) (Low Confidence, Classification: "Real" / 97% Real) — **Missed edit** (Whole-frame classifier completely overlooked the erased people on the cobblestone square).
+- **Illuminarty:** [6.1% AI Probability](https://app.illuminarty.ai/#/) (Version 1.4) — **Missed edit** (Inpainting footprint did not register as fully synthetic generation).
+- **TruthScan:** [3% AI Probability](https://truthscan.com/) (High Confidence, Classification: "Real") — **Missed edit** (High-confidence false negative; explicitly cited "natural material textures" and "genuine photographic imperfections" on the cobblestones).
+- **Scanly:** [75% Authenticity Score ("Possibly Modified")](https://scanly.co/authenticity) — **Missed edit** (Passed ELA [CV: 0.28], noise uniformity, and software traces; lower score was triggered solely by missing EXIF/timestamps rather than detecting pixel manipulation).
