@@ -6,13 +6,13 @@
 - **Image Fraction Edited:** [X.XXX]%
 
 ## GenEditTrace Metrics
-- **Resolution:** [Width x Height]
-- **Reference Mask Bounding Box:** [x1, y1, x2, y2]
-- **Reference Mask Fraction:** [X.XXX]%
-- **Pixel AUROC:** 0.XXXX
-- **IoU:** 0.XXXX
-- **Precision:** 0.XXXX
-- **Recall:** 0.XXXX
+- **Resolution:** 721 x 1280
+- **Reference Mask Bounding Box:** [0, 602, 553, 824]
+- **Reference Mask Fraction:** 8.755%
+- **Pixel AUROC:** 0.3503
+- **IoU:** 0.0
+- **Precision:** 0.0
+- **Recall:** 0.0
 
 ## Visual & Overlay Observations
 - **True Positive (Boxed):** [List region box numbers that correctly overlapped the edit, e.g., Region X directly overlaps...]

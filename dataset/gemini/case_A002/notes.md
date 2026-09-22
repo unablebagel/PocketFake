@@ -7,12 +7,12 @@
 
 ## GenEditTrace Metrics
 - **Resolution:** 4000 x 2252
+- **Reference Mask Bounding Box:** [1660, 1280, 2236, 1764]
 - **Reference Mask Fraction:** 1.633%
 - **Pixel AUROC:** 0.8799
 - **IoU:** 0.0400
 - **Precision:** 0.0452
 - **Recall:** 0.2569
-
 
 ## Visual & Overlay Observations
 
