@@ -1,28 +1,31 @@
-# Case A005 Notes
+# Case A0XX Notes
 
 ## Edit Details
-- **Description:** <<-- [EDIT HERE: What object/person was erased and where in the photo?]
-- **Tool:** Google Photos Magic Eraser
-- **Image Fraction Edited:** 8.323%
+- **Description:** [Briefly state what was erased/inpainted, where, and how many items/clusters]
+- **Tool:** [e.g., Google Photos Magic Eraser / Samsung Object Eraser / Adobe Firefly]
+- **Image Fraction Edited:** [X.XXX]%
 
 ## GenEditTrace Metrics
-- **Resolution:** 853 x 1280
-- **Reference Mask Bounding Box:** [0, 610, 234, 1176]
-- **Pixel AUROC:** 0.3318
-- **IoU:** 0.0000
-- **Precision:** 0.0000
-- **Recall:** 0.0000
+- **Resolution:** [Width x Height]
+- **Reference Mask Bounding Box:** [x1, y1, x2, y2]
+- **Reference Mask Fraction:** [X.XXX]%
+- **Pixel AUROC:** 0.XXXX
+- **IoU:** 0.XXXX
+- **Precision:** 0.XXXX
+- **Recall:** 0.XXXX
 
-## Forensic Observations
-- **True Positives (Boxed):** Zero hits (0.0000 Precision, Recall, and IoU). The edit zone along the left edge [0, 610, 234, 1176] was completely bypassed by the detector.
-- **Heatmap Hit (Unboxed / Borderline):** Inverted detection signal (Pixel AUROC 0.3318, Mean inside mask 0.1439 vs outside 0.2247). Similar to case A004, the edited area exhibited lower anomaly scores than natural surrounding detail. <<-- [EDIT HERE: Describe visual appearance on heatmap.png]
-- **False Positives:** 84,381 pixels were flagged outside the edit area across background textures. <<-- [EDIT HERE: What structures triggered the false positives?]
-- **Diagnostic Takeaway:** Second clean false negative on mobile-resolution inputs (853 x 1280). Indicates a systematic blind spot where aggressive inpainting smoothing suppresses noise below normal background levels rather than leaving identifiable high-frequency residuals.
+## Visual & Overlay Observations
+- **True Positive (Boxed):** [List region box numbers that correctly overlapped the edit, e.g., Region X directly overlaps...]
+- **False Negative (Unboxed / Missed Edit):** [List any erased objects or parts of edits that received no bounding box, and describe their appearance on heatmap.png]
+- **False Positive (False Alarm):** [List region box numbers triggered on unedited areas, and state the surface/cause (sky, wall, smooth gradient, JPEG compression blocks)]
+- **True Negative (Correctly Ignored):** [Describe prominent untouched background regions that remained completely unflagged (water, foreground rocks, buildings)]
+- **Heatmap Activation (Borderline):** [Note whether missed/unboxed edits showed any activation/color contrast on heatmap.png]
+- **Forensic Takeaway:** [1-2 sentences summarizing model strengths on this texture vs. failure modes/blind spots]
 
 ## External Benchmark Results
-- **Hive:** 0% / Not AI-generated (Missed edit)
-- **DeepAI:** [Score/Verdict] <<-- [EDIT HERE]
-- **ZeroGPT:** [Score/Verdict] <<-- [EDIT HERE]
-- **Illuminarty:** [Score/Verdict] <<-- [EDIT HERE]
-- **TruthScan:** [Score/Verdict] <<-- [EDIT HERE]
-- **Scanly:** [Score/Verdict] <<-- [EDIT HERE]
+- **Hive:** [Score]% AI-Generated / [Score]% Deepfake — **Missed edit** (Global pooling diluted localized inpainting).
+- **DeepAI:** [Score]% AI Likelihood (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (Whole-frame classifier failed to flag localized inpainting).
+- **ZeroGPT:** [Score]% AI Likelihood (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (Whole-frame model failed to detect localized generative replacement).
+- **Illuminarty:** [Score]% AI Probability — **Missed edit** (Inpainting footprint did not register as fully synthetic generation).
+- **TruthScan:** [Score]% AI Probability (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (False negative on localized object removal).
+- **Scanly:** [Score]% Authenticity Score ("[Likely Authentic / etc.]") — **Missed edit** (Passed EXIF, noise uniformity, and ELA checks; only flagged [specific finding or minor timestamp warning]).

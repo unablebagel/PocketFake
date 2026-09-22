@@ -1,7 +1,7 @@
 # Case A002 Notes
 
 ## Edit Details
-- **Description:** Erased 6 people across three distinct clusters: 3 individual on the far left, 2 individual in the center ground and 1 on the far-right rocks
+- **Description:** Erased 6 people across three distinct clusters: 3 individuals on the far left, 2 individuals in the center ground and 1 individual on the far-right rocks
 - **Tool:** Google Photos Magic Eraser
 - **Image Fraction Edited:** 1.633%
 
@@ -12,21 +12,21 @@
 - **IoU:** 0.0400
 - **Precision:** 0.0452
 - **Recall:** 0.2569
-- **Findings:** Region 6 correctly overlapped the edit region, but several false positive boxes were triggered on smooth/sky background areas.
 
 
 ## Visual & Overlay Observations
 
-- **True Positives (Boxed):** Region 5 and Region 6 directly overlap the primary edited clusters, capturing the local inpainting residuals and texture boundary changes.
-- **Heatmap Hit (Unboxed / Borderline):** The heatmap exhibits noticeable signal activation over the center edit zones, indicating that the low-level noise and frequency extractors detected anomalies, even where surrounding local peak scores hovered near or just below the candidate proposal threshold.
-- **Missing Overlay Marking / Missed Edit:** The single individual erased on the far-right rock formation was completely omitted from the final bounding boxes. On the heatmap, this region shows weak to negligible contrast against the surrounding rock texture, demonstrating that the inpainting engine blended the high-frequency surface detail well enough to evade patch thresholding.
-- **False Positives:** The remaining candidate bounding boxes (Regions 1–4, 7+) are clustered across uniform sky areas, triggered by flat noise profiles and regular JPEG 8x8 block boundaries rather than generative manipulation.
-- **Forensic Takeaway:** GenEditTrace effectively identifies multi-person inpainting clusters when texture disruption is pronounced (Regions 5 and 6). However, isolated edits against naturally rough textures (the far-right rock) can slip under the detection threshold, while smooth background regions (sky) continue to suffer from high false-alarm rates.
+- **True Positive (Boxed):** Region 5 and Region 6 directly overlap the primary edited clusters, capturing local inpainting residuals and texture boundary changes.
+- **False Negative (Unboxed / Missed Edit):** The individual erased on the far-right rock formation was completely omitted from the proposed bounding boxes. On `heatmap.png`, this region displays negligible anomaly contrast against the surrounding rock texture, demonstrating that inpainting blended into the high-frequency surface well enough to evade detection and lowering overall recall.
+- **False Positive (False Alarm):** The remaining proposed bounding boxes (Regions 1–4, 7,8) are clustered across uniform sky areas, triggered by flat noise profiles and regular JPEG 8×8 block boundaries rather than generative manipulation.
+- **True Negative (Correctly Ignored):** Large portions of the unaltered ocean water and lower foreground rocks remained unflagged, showing that normal camera noise and natural textures did not trigger false alarms outside of the sky.
+- **Heatmap Activation (Borderline):** The heatmap displays noticeable signal activation over the center edit zones, confirming low-level feature extraction detected anomalies even where scores fell just below the box proposal threshold.
+- **Forensic Takeaway:** GenEditTrace effectively flags multi-person inpainting clusters when texture disruption is pronounced (Regions 5 and 6). However, isolated edits against rough natural surfaces can slip under the detection threshold (False Negative), while flat backgrounds like clear sky remain prone to false alarms (False Positive).
 
 ## External Benchmark Results
-- **Hive:** 0% AI-Generated image/ 0% Deepfake - Missed edit (Treated entire image as unaltererd).
-- **DeepAI:** 3% AI Likelihood (High Confidence, "REAL") - Missed edit (failed to detect localized generative)
-- **ZeroGPT:** 3% AI Likelihood, (Low Confidence, "REAL") - Missed edit (global classifier overloed pixel manipulation).
-- **Illuminarty:** 0.5% AI Probability Missed Edit ( No localized anomaly  flagged).
-- **TruthScan:** 3% AI Probability, (High Confidence, "Real") - Missed Edit (Clean false negative)
-- **Scanly:** 90% Authenticity Score (Likely Authentic) - Missed edit (Passed EXIF, noise, and ELA checks; only flagged an OS-level file modification time stamp).
+- **Hive:** 0% AI-Generated / 0% Deepfake — **Missed edit** (Global pooling diluted the 1.63% edit across untouched pixels).
+- **DeepAI:** 3% AI Likelihood (High Confidence, "REAL") — **Missed edit** (Whole-frame classifier failed to flag localized inpainting).
+- **ZeroGPT:** [3% AI Likelihood] (Low Confidence, "REAL") — **Missed edit** (Whole-frame model failed to detect localized generative replacement).
+- **Illuminarty:** [0.5% AI Probability]— **Missed edit** (Inpainting footprint did not register as fully synthetic generation).
+- **TruthScan:** 3% AI Probability (High Confidence, "REAL") — **Missed edit** (High-confidence false negative on localized object removal).
+- **Scanly:** [90% Authenticity Score ("Likely Authentic")] — **Missed edit** (Passed EXIF, noise uniformity, and ELA checks; only triggered a minor OS file modification timestamp warning).

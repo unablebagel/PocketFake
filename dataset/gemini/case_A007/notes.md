@@ -1,27 +1,31 @@
-# Case A007 Notes
+# Case A0XX Notes
 
 ## Edit Details
-- **Description:** Localized object erasure via Magic Eraser.
-- **Tool:** Google Photos Magic Eraser.
-- **Image Fraction Edited:** 0.954%
+- **Description:** [Briefly state what was erased/inpainted, where, and how many items/clusters]
+- **Tool:** [e.g., Google Photos Magic Eraser / Samsung Object Eraser / Adobe Firefly]
+- **Image Fraction Edited:** [X.XXX]%
 
 ## GenEditTrace Metrics
-- **Resolution:** 2252 x 4000
-- **Reference Mask Bounding Box:** [1032, 1388, 1264, 2168]
-- **Pixel AUROC:** 0.8852
-- **IoU:** 0.2506
-- **Precision:** 0.3614
-- **Recall:** 0.4498
+- **Resolution:** [Width x Height]
+- **Reference Mask Bounding Box:** [x1, y1, x2, y2]
+- **Reference Mask Fraction:** [X.XXX]%
+- **Pixel AUROC:** 0.XXXX
+- **IoU:** 0.XXXX
+- **Precision:** 0.XXXX
+- **Recall:** 0.XXXX
 
-## Forensic Observations
-- **True Positive:** Region 1 `[1008, 1224, 1296, 1872]` (score 0.635) and Region 2 `[1080, 1944, 1188, 2088]` (score 0.610) accurately overlapped the ground-truth modification zone (`[1032, 1388, 1264, 2168]`).
-- **False Positives:** Minor false alarm regions detected near top border edges (Regions 3 & 4) and scattered background tiles (Regions 5–8) driven by texture simplification statistics.
-- **Diagnostic Takeaway:** Solid localization performance with IoU reaching 0.2506 and AUROC 0.8852, demonstrating effective multi-region coverage over the vertical edit patch.
+## Visual & Overlay Observations
+- **True Positive (Boxed):** [List region box numbers that correctly overlapped the edit, e.g., Region X directly overlaps...]
+- **False Negative (Unboxed / Missed Edit):** [List any erased objects or parts of edits that received no bounding box, and describe their appearance on heatmap.png]
+- **False Positive (False Alarm):** [List region box numbers triggered on unedited areas, and state the surface/cause (sky, wall, smooth gradient, JPEG compression blocks)]
+- **True Negative (Correctly Ignored):** [Describe prominent untouched background regions that remained completely unflagged (water, foreground rocks, buildings)]
+- **Heatmap Activation (Borderline):** [Note whether missed/unboxed edits showed any activation/color contrast on heatmap.png]
+- **Forensic Takeaway:** [1-2 sentences summarizing model strengths on this texture vs. failure modes/blind spots]
 
 ## External Benchmark Results
-- **Hive:** 0% / Not AI-generated (Missed edit)
-- **DeepAI:** [Score/Verdict]
-- **ZeroGPT:** [Score/Verdict]
-- **Illuminarty:** [Score/Verdict]
-- **TruthScan:** [Score/Verdict]
-- **Scanly:** [Score/Verdict]
+- **Hive:** [Score]% AI-Generated / [Score]% Deepfake — **Missed edit** (Global pooling diluted localized inpainting).
+- **DeepAI:** [Score]% AI Likelihood (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (Whole-frame classifier failed to flag localized inpainting).
+- **ZeroGPT:** [Score]% AI Likelihood (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (Whole-frame model failed to detect localized generative replacement).
+- **Illuminarty:** [Score]% AI Probability — **Missed edit** (Inpainting footprint did not register as fully synthetic generation).
+- **TruthScan:** [Score]% AI Probability (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (False negative on localized object removal).
+- **Scanly:** [Score]% Authenticity Score ("[Likely Authentic / etc.]") — **Missed edit** (Passed EXIF, noise uniformity, and ELA checks; only flagged [specific finding or minor timestamp warning]).
