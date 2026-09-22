@@ -16,6 +16,8 @@ def _parser() -> argparse.ArgumentParser:
     analyze = subparsers.add_parser("analyze", help="analyze a JPEG or PNG image")
     analyze.add_argument("image", type=Path)
     analyze.add_argument("--output", "-o", type=Path, default=Path("output"))
+    analyze.add_argument('--profile', choices=('balanced', 'legacy', 'contextual'), default='balanced',
+                         help='balanced uses supported compression history; contextual enables experimental residual fusion; legacy reproduces v0.1')
     analyze.add_argument(
         "--patch-size", type=int, default=None,
         help="patch width in pixels; default scales automatically with image resolution",
@@ -39,12 +41,14 @@ def _parser() -> argparse.ArgumentParser:
 
 def _print_report(report: dict) -> None:
     image = report["image"]
-    resolution = image["resolution"]
+    resolution = image.get('analysis_resolution', image["resolution"])
     print(f"Image: {image['filename']}")
     print(f"Resolution: {resolution['width']} x {resolution['height']}")
     jpeg = image.get("jpeg")
     quality = jpeg.get("quality_estimate") if jpeg else None
     print(f"JPEG quality estimate: {quality if quality is not None else 'not applicable'}")
+    for evidence in report.get('provenance_evidence', []):
+        print(f"Metadata evidence: {evidence['description']}")
     print("\nSuspicious regions:")
     regions = report["suspicious_regions"]
     if not regions:
@@ -68,7 +72,7 @@ def main(argv: list[str] | None = None) -> None:
         if args.command == "analyze":
             if args.image.suffix.lower() not in {".jpg", ".jpeg", ".png"}:
                 raise ValueError("Input must be a JPEG or PNG image")
-            report = analyze_image(args.image, args.output, args.patch_size, args.stride)
+            report = analyze_image(args.image, args.output, args.patch_size, args.stride, args.profile)
             _print_report(report)
         elif args.command == "compare":
             result = compare_pair(args.edited, args.original, args.output, args.report)

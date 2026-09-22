@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 from .patches import Patch
+from .context import gaussian_float
 
 
 def luminance(rgb: np.ndarray) -> np.ndarray:
@@ -14,9 +15,11 @@ def luminance(rgb: np.ndarray) -> np.ndarray:
     )
 
 
-def compute_noise_residual(rgb: np.ndarray, radius: float = 1.25) -> np.ndarray:
+def compute_noise_residual(rgb: np.ndarray, radius: float = 1.25, legacy: bool = False) -> np.ndarray:
     """High-pass residual after a small Gaussian denoising operation."""
     gray = luminance(rgb)
+    if not legacy:
+        return gray - gaussian_float(gray, radius)
     image = Image.fromarray(np.uint8(np.clip(gray * 255.0, 0, 255)), mode="L")
     smooth = np.asarray(image.filter(ImageFilter.GaussianBlur(radius=radius)), dtype=np.float32) / 255.0
     return gray - smooth
@@ -53,4 +56,3 @@ def noise_features(residual: np.ndarray, gray: np.ndarray, patches: list[Patch])
             }
         )
     return result
-
