@@ -1,9 +1,9 @@
 # Case A0XX Notes
 
 ## Edit Details
-- **Description:** [Briefly state what was erased/inpainted, where, and how many items/clusters]
-- **Tool:** [e.g., Google Photos Magic Eraser / Samsung Object Eraser / Adobe Firefly]
-- **Image Fraction Edited:** [X.XXX]%
+- **Description:** Erased a landmark of a Tower in the middle of the image behind the area of grass.
+- **Tool:** Google Photos Magic Eraser 
+- **Image Fraction Edited:** [0.954]%
 
 ## GenEditTrace Metrics
 - **Resolution:** 2252 x 4000
@@ -15,17 +15,17 @@
 - **Recall:** 0.4498
 
 ## Visual & Overlay Observations
-- **True Positive (Boxed):** [List region box numbers that correctly overlapped the edit, e.g., Region X directly overlaps...]
-- **False Negative (Unboxed / Missed Edit):** [List any erased objects or parts of edits that received no bounding box, and describe their appearance on heatmap.png]
-- **False Positive (False Alarm):** [List region box numbers triggered on unedited areas, and state the surface/cause (sky, wall, smooth gradient, JPEG compression blocks)]
-- **True Negative (Correctly Ignored):** [Describe prominent untouched background regions that remained completely unflagged (water, foreground rocks, buildings)]
-- **Heatmap Activation (Borderline):** [Note whether missed/unboxed edits showed any activation/color contrast on heatmap.png]
-- **Forensic Takeaway:** [1-2 sentences summarizing model strengths on this texture vs. failure modes/blind spots]
+- **True Positive (Boxed):** Region 1 is correctly identified
+- **False Negative (Unboxed / Missed Edit):** None because actual edit was enclosed in Region 1.
+- **False Positive (False Alarm):** Region 2+ are placed on unaltered skies and distant building wall.
+- **True Negative (Correctly Ignored):** Correct. Large big grass patch in front of the pictures are correctly remained unboxed.
+- **Heatmap Activation (Borderline):** Diffuse and noisy activation. Rather than producing a clean, high-intensity hotspot centered solely on the erased structure/tower, the heatmap shows scattered low-to-medium anomaly noise dispersed across the sky and background edges, resulting in a weak signal-to-noise ratio over the actual edit boundary.
+- **Forensic Takeaway:** GenEditTrace successfully framed the primary edit zone within Region 1, demonstrating baseline localization sensitivity against open sky. However, low anomaly contrast on the heatmap allowed flat background gradients (sky and distant building contours) to generate multiple high-confidence false-positive proposals (Region 2+), while textured natural foregrounds like grass were reliably ignored.
 
 ## External Benchmark Results
-- **Hive:** [Score]% AI-Generated / [Score]% Deepfake — **Missed edit** (Global pooling diluted localized inpainting).
-- **DeepAI:** [Score]% AI Likelihood (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (Whole-frame classifier failed to flag localized inpainting).
-- **ZeroGPT:** [Score]% AI Likelihood (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (Whole-frame model failed to detect localized generative replacement).
-- **Illuminarty:** [Score]% AI Probability — **Missed edit** (Inpainting footprint did not register as fully synthetic generation).
-- **TruthScan:** [Score]% AI Probability (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (False negative on localized object removal).
-- **Scanly:** [Score]% Authenticity Score ("[Likely Authentic / etc.]") — **Missed edit** (Passed EXIF, noise uniformity, and ELA checks; only flagged [specific finding or minor timestamp warning]).
+- **Hive:** [0% AI-Generated Image](https://hivedetect.ai/) / 0% Deepfake — **Missed edit** (Global pooling diluted the inpainting footprint across the unaltered vegetation and cloudy sky).
+- **DeepAI:** [3% AI Likelihood](https://deepai.org/) (High Confidence, Classification: "Real") — **Missed edit** (Full-frame model failed to detect localized generative replacement).
+- **ZeroGPT:** [3% AI Likelihood](https://www.zerogpt.com/ai-image-detector) (Low Confidence, Classification: "Real" / 97% Real) — **Missed edit** (Whole-frame classifier completely overlooked the object removal).
+- **Illuminarty:** [1.7% AI Probability](https://app.illuminarty.ai/#/) (Version 1.4) — **Missed edit** (Inpainting footprint did not register as synthetic generation).
+- **TruthScan:** [3% AI Probability](https://truthscan.com/) (High Confidence, Classification: "Real") — **Missed edit** (High-confidence false negative; explicitly cited "natural texture of vegetation," "genuine cloud formations," and "organic shadow falloff").
+- **Scanly:** [75% Authenticity Score ("Possibly Modified")](https://scanly.co/) — **Missed edit** (Passed ELA [CV: 0.42], noise uniformity, and editing software checks; score reduction was solely due to stripped EXIF metadata and missing timestamps).

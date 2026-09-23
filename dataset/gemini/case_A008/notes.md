@@ -1,9 +1,9 @@
 # Case A0XX Notes
 
 ## Edit Details
-- **Description:** [Briefly state what was erased/inpainted, where, and how many items/clusters]
-- **Tool:** [e.g., Google Photos Magic Eraser / Samsung Object Eraser / Adobe Firefly]
-- **Image Fraction Edited:** [X.XXX]%
+- **Description:** Targeting the word "but" and instead of removing it disfigure the image on the middle of the wall below step 5.
+- **Tool:** Google Photos Magic Eraser
+- **Image Fraction Edited:** [0.235]%
 
 ## GenEditTrace Metrics
 - **Resolution:** 2252 x 4000
@@ -15,17 +15,17 @@
 - **Recall:** 0.1794
 
 ## Visual & Overlay Observations
-- **True Positive (Boxed):** [List region box numbers that correctly overlapped the edit, e.g., Region X directly overlaps...]
-- **False Negative (Unboxed / Missed Edit):** [List any erased objects or parts of edits that received no bounding box, and describe their appearance on heatmap.png]
-- **False Positive (False Alarm):** [List region box numbers triggered on unedited areas, and state the surface/cause (sky, wall, smooth gradient, JPEG compression blocks)]
-- **True Negative (Correctly Ignored):** [Describe prominent untouched background regions that remained completely unflagged (water, foreground rocks, buildings)]
-- **Heatmap Activation (Borderline):** [Note whether missed/unboxed edits showed any activation/color contrast on heatmap.png]
-- **Forensic Takeaway:** [1-2 sentences summarizing model strengths on this texture vs. failure modes/blind spots]
+- **True Positive (Boxed):** Correctly identify Region 1 was the area of edited image
+- **False Negative (Unboxed / Missed Edit):** None, modified area was correctly identified and boxed
+- **False Positive (False Alarm):** Proposed bounding boxes for Region 2 and beyond triggered on unaltered high-contrast features: several boxes framed the vertical seams of the metal downspout, while Region 6 triggered on natural wall discoloration and Region 7 triggered on high-frequency ground cracks.
+- **True Negative (Correctly Ignored):** Majority of the wall that is unaltered correctly remain unboxed, same goes for the cobble stone floors.
+- **Heatmap Activation (Borderline):** Strong, localized anomaly response. The noise heatmap exhibits a distinct, high-intensity yellow/cyan focal hotspot positioned squarely over the inpainting site near the lower wall, though moderate background activation also traces the high-frequency metallic edge of the downspout.
+- **Forensic Takeaway:** GenEditTrace demonstrated high localization sensitivity by registering a prominent anomaly hotspot and a True Positive bounding box (Region 1) over the erased object on the wall. However, sharp structural boundaries (the downspout pipe) and fine textural noise (ground fissures) introduced multiple high-confidence false-positive proposals (Regions 2+).
 
 ## External Benchmark Results
-- **Hive:** [Score]% AI-Generated / [Score]% Deepfake — **Missed edit** (Global pooling diluted localized inpainting).
-- **DeepAI:** [Score]% AI Likelihood (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (Whole-frame classifier failed to flag localized inpainting).
-- **ZeroGPT:** [Score]% AI Likelihood (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (Whole-frame model failed to detect localized generative replacement).
-- **Illuminarty:** [Score]% AI Probability — **Missed edit** (Inpainting footprint did not register as fully synthetic generation).
-- **TruthScan:** [Score]% AI Probability (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (False negative on localized object removal).
-- **Scanly:** [Score]% Authenticity Score ("[Likely Authentic / etc.]") — **Missed edit** (Passed EXIF, noise uniformity, and ELA checks; only flagged [specific finding or minor timestamp warning]).
+- **Hive:** [0.5% AI-Generated Image](https://hivedetect.ai/) / 0% Deepfake (Meta: 0.9%) — **Missed edit** (Global pooling diluted the inpainting footprint across the unaltered frame).
+- **DeepAI:** [3% AI Likelihood](https://deepai.org/) (High Confidence, Classification: "Real") — **Missed edit** (Full-frame model failed to detect localized object removal).
+- **ZeroGPT:** [3% AI Likelihood](https://www.zerogpt.com/ai-image-detector) (Low Confidence, Classification: "Real" / 97% Real) — **Missed edit** (Whole-frame classifier completely overlooked the edited region).
+- **Illuminarty:** [1.4% AI Probability](https://app.illuminarty.ai/#/) (Version 1.4) — **Missed edit** (Inpainting footprint did not register as synthetic generation).
+- **TruthScan:** [3% AI Probability](https://truthscan.com/) (High Confidence, Classification: "Real") — **Missed edit** (High-confidence false negative; explicitly cited "natural material textures" on the weathered concrete wall and metal downspout, "organic wear and tear," and "natural shadow falloff").
+- **Scanly:** [75% Authenticity Score ("Possibly Modified")](https://scanly.co/authenticity) — **Missed edit** (Passed ELA [CV: 0.20], noise consistency, and software traces; deducted score solely due to stripped EXIF metadata and missing timestamps).
