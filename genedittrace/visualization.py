@@ -46,12 +46,12 @@ def save_visualizations(
     residual_limit = float(np.quantile(np.abs(residual), 0.99)) + 1e-9
     residual_image = np.uint8(np.clip(127.5 + residual * (127.5 / residual_limit), 0, 255))
     paths = {
-        "original": output_dir / "original.png",
+        "analyzed_image": output_dir / "analyzed_image.png",
         "heatmap": output_dir / "heatmap.png",
         "overlay": output_dir / "overlay.png",
         "noise_residual": output_dir / "noise_residual.png",
     }
-    Image.fromarray(original).save(paths["original"])
+    Image.fromarray(original).save(paths["analyzed_image"])
     Image.fromarray(colored).save(paths["heatmap"])
     overlay_image.save(paths["overlay"])
     Image.fromarray(residual_image, mode="L").save(paths["noise_residual"])

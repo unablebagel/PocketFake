@@ -22,7 +22,8 @@ Run in PowerShell from the repository root:
 python -m pip install -r requirements.txt
 
 python -m genedittrace analyze dataset\samsung\case_A001\edited.jpg `
-  --output output\samsung\case_A001\analysis
+  --output output\samsung\case_A001\analysis `
+  --profile visual
 
 python -m genedittrace compare `
   dataset\samsung\case_A001\edited.jpg `
@@ -32,6 +33,8 @@ python -m genedittrace compare `
 ```
 
 Replace the source, case, and filename as needed. For `case_A003`, analyze `original.jpg` and skip comparison.
+
+The default `visual` profile prioritizes pixel-level fill-boundary evidence. It produces separate heatmaps for duplicated texture, pattern continuity, lighting seams, localized softness, shadow residuals, and reflection residuals. These are examiner leads rather than proof of editing. Use `--profile statistical` to preserve the legacy noise, texture, frequency, and JPEG fusion as the primary heatmap.
 
 ## Things to do
 

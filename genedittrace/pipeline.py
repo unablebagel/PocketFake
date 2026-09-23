@@ -17,6 +17,7 @@ from .noise import compute_noise_residual, luminance, noise_features
 from .patches import generate_patches, rasterize_patch_scores
 from .report import write_report
 from .texture import texture_features
+from .visual import visual_features
 from .visualization import save_visualizations
 
 
@@ -44,6 +45,7 @@ def analyze_image(
     output_dir: str | Path = "output",
     patch_size: int | None = None,
     stride: int | None = None,
+    profile: str = "visual",
 ) -> dict[str, Any]:
     image_path = Path(image_path)
     if not image_path.is_file():
@@ -64,12 +66,17 @@ def analyze_image(
     residual = compute_noise_residual(rgb)
     noise = noise_features(residual, gray, patches)
     texture = texture_features(rgb, gray, patches)
+    visual = visual_features(rgb, gray, patches)
     frequency = frequency_features(gray, patches)
     is_jpeg = metadata["format"] == "JPEG"
     jpeg = jpeg_features(gray, patches, is_jpeg)
-    features = _merge_features(noise, texture, frequency, jpeg)
-    records, score_arrays = fuse_features(patches, features, is_jpeg, actual_stride)
-    regions = find_regions(patches, records, is_jpeg, actual_stride)
+    features = _merge_features(noise, texture, visual, frequency, jpeg)
+    records, score_arrays = fuse_features(
+        patches, features, is_jpeg, actual_stride, profile=profile
+    )
+    regions = find_regions(
+        patches, records, is_jpeg, actual_stride, profile=profile
+    )
     heatmap = rasterize_patch_scores(patches, score_arrays["fused"], (image.height, image.width))
     component_maps = {
         name: rasterize_patch_scores(patches, values, (image.height, image.width))
@@ -86,17 +93,29 @@ def analyze_image(
         ),
         "image": metadata,
         "configuration": {
-            "analysis_profile": "localized object removal and generative fill",
+            "analysis_profile": profile,
+            "decision_rule": (
+                "fused score at or above max(0.10, 85th patch-score percentile)"
+                if profile == "visual"
+                else "fused score at or above max(0.50, 90th patch-score percentile)"
+            ),
+            "decision_floor": 0.10 if profile == "visual" else 0.50,
+            "decision_quantile": 0.85 if profile == "visual" else 0.90,
             "patch_size": actual_patch_size,
             "stride": actual_stride,
             "patch_count": len(patches),
-            "signals": ["noise residual", "texture", "FFT frequency", "JPEG block artifacts"],
+            "signals": [
+                "noise residual", "texture", "visual clone and boundary cues",
+                "FFT frequency", "JPEG block artifacts",
+            ],
         },
         "measurement_summary": {
             key: _summary(records, key)
             for key in [
                 "noise_std", "noise_to_gradient", "gradient_mean", "lbp_entropy",
                 "fft_high_frequency_ratio", "fft_spectral_flatness", "jpeg_blockiness",
+                "duplicate_similarity", "orientation_discontinuity", "luminance_seam",
+                "softness_ratio", "shadow_residual", "reflection_residual",
             ]
         },
         "suspicious_regions": regions,

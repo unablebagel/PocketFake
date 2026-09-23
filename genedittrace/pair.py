@@ -180,13 +180,18 @@ def evaluate_report(report: dict[str, Any], mask: np.ndarray) -> dict[str, Any]:
         scores.append(item["score"])
     patch_scores = np.asarray(scores, dtype=np.float32)
     score_map = rasterize_patch_scores(patches, patch_scores, mask.shape)
-    threshold = max(0.50, float(np.quantile(patch_scores, 0.90)))
+    configuration = report.get("configuration", {})
+    floor = float(configuration.get("decision_floor", 0.50))
+    quantile = float(configuration.get("decision_quantile", 0.90))
+    threshold = max(floor, float(np.quantile(patch_scores, quantile)))
     predicted = score_map >= threshold
     tp = int(np.sum(predicted & mask))
     fp = int(np.sum(predicted & ~mask))
     fn = int(np.sum(~predicted & mask))
     return {
-        "decision_rule": "fused score at or above max(0.50, 90th patch-score percentile)",
+        "decision_rule": configuration.get(
+            "decision_rule", "fused score at or above max(0.50, 90th patch-score percentile)"
+        ),
         "decision_threshold": round(threshold, 8),
         "mean_score_inside_mask": round(float(np.mean(score_map[mask])), 8),
         "mean_score_outside_mask": round(float(np.mean(score_map[~mask])), 8),

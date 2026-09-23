@@ -24,6 +24,10 @@ def _parser() -> argparse.ArgumentParser:
         "--stride", type=int, default=None,
         help="patch step in pixels; default is half the effective patch size",
     )
+    analyze.add_argument(
+        "--profile", choices=("visual", "statistical"), default="visual",
+        help="visual prioritizes seams and pattern continuity; statistical preserves the legacy residual fusion",
+    )
     compare = subparsers.add_parser(
         "compare", help="align an edited/original pair and derive a reference mask"
     )
@@ -68,7 +72,9 @@ def main(argv: list[str] | None = None) -> None:
         if args.command == "analyze":
             if args.image.suffix.lower() not in {".jpg", ".jpeg", ".png"}:
                 raise ValueError("Input must be a JPEG or PNG image")
-            report = analyze_image(args.image, args.output, args.patch_size, args.stride)
+            report = analyze_image(
+                args.image, args.output, args.patch_size, args.stride, args.profile
+            )
             _print_report(report)
         elif args.command == "compare":
             result = compare_pair(args.edited, args.original, args.output, args.report)

@@ -57,9 +57,17 @@ def _tail_anomaly(zvalues: np.ndarray, modes: list[str]) -> np.ndarray:
     return np.clip(1.0 - np.exp(-np.maximum(0.0, magnitude - 0.35) / 1.8), 0.0, 1.0)
 
 
+def _high_tail(zvalues: np.ndarray, onset: float = 1.0) -> np.ndarray:
+    """Return a conservative one-sided score for a diagnostic visual cue."""
+    return np.clip(1.0 - np.exp(-np.maximum(0.0, zvalues - onset) / 2.0), 0.0, 1.0)
+
+
 def fuse_features(
-    patches: list[Patch], features: list[dict[str, float]], is_jpeg: bool, stride: int
+    patches: list[Patch], features: list[dict[str, float]], is_jpeg: bool, stride: int,
+    profile: str = "visual",
 ) -> tuple[list[dict[str, Any]], dict[str, np.ndarray]]:
+    if profile not in {"visual", "statistical"}:
+        raise ValueError(f"Unknown analysis profile: {profile}")
     groups = {
         "noise": ["noise_std", "noise_autocorrelation", "noise_to_gradient"],
         "texture": [
@@ -70,12 +78,17 @@ def fuse_features(
             "fft_mid_frequency_ratio", "fft_high_frequency_ratio",
             "fft_spectral_flatness", "fft_axis_anisotropy",
         ],
+        "visual": [
+            "duplicate_similarity", "orientation_discontinuity", "luminance_seam",
+            "softness_ratio", "shadow_residual", "reflection_residual",
+        ],
         "jpeg": ["jpeg_blockiness", "jpeg_boundary_difference"],
     }
     removal_fill_tails = {
         "noise": ["low", "both", "low"],
         "texture": ["low", "low", "low", "low", "low", "low", "low"],
         "frequency": ["low", "low", "low", "both"],
+        "visual": ["high", "high", "high", "high", "high", "high"],
         "jpeg": ["both", "both"],
     }
     signal_scores: dict[str, np.ndarray] = {}
@@ -92,15 +105,57 @@ def fuse_features(
         # Object-removal fills commonly suppress sensor noise and fine texture.
         # Keep a smaller symmetric term for synthesis that instead adds artifacts.
         signal_scores[group] = symmetric if group == "jpeg" else 0.80 * directed + 0.20 * symmetric
+    # The lighting seam is the only visual cue that ranked the edited area
+    # above its background in every Apple validation pair. The other visual
+    # cues remain examiner-facing diagnostics instead of votes in the fused
+    # verdict because natural shadows, reflections, blur, and repeated scenery
+    # otherwise create broad false positives.
+    lighting_score = _high_tail(z_by_feature["luminance_seam"])
+    continuity_score = _high_tail(z_by_feature["orientation_discontinuity"])
+    softness_score = _high_tail(z_by_feature["softness_ratio"])
+    orientation_values = np.asarray(
+        [item["orientation_discontinuity"] for item in features], dtype=np.float64
+    )
+    strongly_structured_scene = float(np.quantile(orientation_values, 0.95)) > 0.30
+    softness_values = np.asarray([item["softness_ratio"] for item in features], dtype=np.float64)
+    has_strong_softness_contrast = float(np.quantile(softness_values, 0.99)) > 1.50
+    if strongly_structured_scene and has_strong_softness_contrast:
+        signal_scores["visual"] = (
+            0.50 * lighting_score + 0.35 * continuity_score + 0.15 * softness_score
+        )
+    elif strongly_structured_scene:
+        signal_scores["visual"] = 0.60 * lighting_score + 0.40 * continuity_score
+    else:
+        signal_scores["visual"] = lighting_score
+    diagnostic_features = {
+        "duplicate": "duplicate_similarity",
+        "continuity": "orientation_discontinuity",
+        "lighting": "luminance_seam",
+        "softness": "softness_ratio",
+        "shadow": "shadow_residual",
+        "reflection": "reflection_residual",
+    }
+    for label, feature_name in diagnostic_features.items():
+        signal_scores[f"visual_{label}"] = _high_tail(z_by_feature[feature_name])
     if not is_jpeg:
         signal_scores["jpeg"][:] = 0.0
 
-    weights = {"noise": 0.30, "texture": 0.28, "frequency": 0.27, "jpeg": 0.15}
+    context_weights = {"noise": 0.30, "texture": 0.28, "frequency": 0.27, "jpeg": 0.15}
     if not is_jpeg:
-        weights = {"noise": 0.35, "texture": 0.33, "frequency": 0.32, "jpeg": 0.0}
-    raw = sum(weights[name] * signal_scores[name] for name in weights)
-    consensus = sum((signal_scores[name] >= 0.55).astype(np.int32) for name in weights if weights[name] > 0)
-    raw = np.clip(raw + 0.06 * np.maximum(0, consensus - 1), 0.0, 1.0)
+        context_weights = {"noise": 0.35, "texture": 0.33, "frequency": 0.32, "jpeg": 0.0}
+    context = sum(context_weights[name] * signal_scores[name] for name in context_weights)
+    consensus = sum(
+        (signal_scores[name] >= 0.55).astype(np.int32)
+        for name in context_weights if context_weights[name] > 0
+    )
+    context = np.clip(context + 0.06 * np.maximum(0, consensus - 1), 0.0, 1.0)
+    if profile == "visual":
+        # Visual boundary evidence determines the ranking. Statistical residuals
+        # remain separate review layers so scene complexity cannot overwhelm a
+        # subtle edit seam.
+        raw = signal_scores["visual"]
+    else:
+        raw = context
 
     centers = np.asarray([patch.center for patch in patches])
     smoothed = np.zeros_like(raw)
@@ -165,6 +220,24 @@ def _evidence_for(indices: list[int], records: list[dict[str, Any]], is_jpeg: bo
         z = average_z["lbp_entropy"]
         description = "reduced or simplified texture statistics" if z < 0 else "inconsistent texture statistics"
         evidence.append({"signal": "texture", "description": description, "strength": round(average_signal["texture"], 4)})
+    if average_signal["visual"] >= 0.30:
+        visual_means = {
+            name: average_z[name]
+            for name in [
+                "duplicate_similarity", "orientation_discontinuity", "luminance_seam",
+                "softness_ratio", "shadow_residual", "reflection_residual",
+            ]
+        }
+        strongest = max(visual_means, key=visual_means.get)
+        descriptions = {
+            "duplicate_similarity": "a closely matching non-neighboring texture patch",
+            "orientation_discontinuity": "a local break in dominant edge or pattern direction",
+            "luminance_seam": "a local brightness transition compatible with a fill boundary",
+            "softness_ratio": "a softer center relative to its immediate boundary",
+            "shadow_residual": "a soft dark residual compatible with an orphaned shadow",
+            "reflection_residual": "a soft bright residual compatible with an orphaned reflection",
+        }
+        evidence.append({"signal": "visual", "description": descriptions[strongest], "strength": round(average_signal["visual"], 4)})
     if is_jpeg and average_signal["jpeg"] >= 0.30:
         z = average_z["jpeg_blockiness"]
         if mixed_direction("jpeg_blockiness"):
@@ -173,18 +246,26 @@ def _evidence_for(indices: list[int], records: list[dict[str, Any]], is_jpeg: bo
             description = "weaker 8 by 8 compression boundaries" if z < 0 else "stronger 8 by 8 compression boundaries"
         evidence.append({"signal": "jpeg", "description": description, "strength": round(average_signal["jpeg"], 4)})
     if not evidence:
-        name = max((key for key in average_signal if key != "jpeg" or is_jpeg), key=average_signal.get)
+        candidates = ["noise", "texture", "visual", "frequency"]
+        if is_jpeg:
+            candidates.append("jpeg")
+        name = max(candidates, key=average_signal.get)
         evidence.append({"signal": name, "description": f"relative {name} inconsistency", "strength": round(average_signal[name], 4)})
     return evidence
 
 
 def find_regions(
-    patches: list[Patch], records: list[dict[str, Any]], is_jpeg: bool, stride: int, max_regions: int = 8
+    patches: list[Patch], records: list[dict[str, Any]], is_jpeg: bool, stride: int,
+    max_regions: int = 8, profile: str = "visual",
 ) -> list[dict[str, Any]]:
     scores = np.asarray([record["score"] for record in records])
     # Region boxes should describe only the strongest anomaly cores. The full
     # continuous score distribution remains available in the heatmap and JSON.
-    threshold = max(0.50, float(np.quantile(scores, 0.90)))
+    threshold = (
+        max(0.10, float(np.quantile(scores, 0.85)))
+        if profile == "visual"
+        else max(0.50, float(np.quantile(scores, 0.90)))
+    )
     selected = {index for index, score in enumerate(scores) if score >= threshold}
     components: list[list[int]] = []
     while selected:
