@@ -27,7 +27,7 @@ The goal is localisation: highlight the areas an examiner should inspect in a su
 6. **Calibrated regions on untouched native iPhone photos: improved but not solved.** At the independent threshold, calibrated on non-Apple originals only, 10 of 41 untouched native iPhone photos raise a region (was 23 of 41 without context). The shipped threshold is 0.80, calibrated on the untouched iPhone maps as well. Treat regions and the image score as leads, not verdicts.
 7. **Metadata fallback.** When Apple's declaration survives, it names the product: `Credit = "Apple Photos Generative Edit: Clean Up"` plus DigitalSourceType. Use it only as corroboration.
 8. **Independent iPhone test set: the held-out estimate holds up.** Scored once with the shipped head on 10 new iPhone 18 Pro pairs with small edits (0.17–2.1% of the frame): the top candidate lands on the edit in 6 of 10 (held-out estimate: 8 of 14), mean patch AUROC 0.945. Misses: a fill inside repeated lanterns (A003) and a fill against plain sky (A010). The whole-image score does not work at this edit size. See "Independent iPhone test set".
-9. **TruFor benchmark: better on busy textures, far more false highlights.** TruFor (CVPR 2023), run frozen at native resolution, scores a higher iPhone-source AUROC (0.90 vs 0.82) and localises our texture failures (D001 0.97, D002 0.83, C006 0.90, C008 0.77). But its hottest spot lands on the edit in only 3 of 14 iPhone cases (ours: 8), and it raises a region on all 41 untouched native iPhone photos at its own 0.5 level. It is a benchmark only and is not part of the tool. See "TruFor benchmark".
+9. **TruFor benchmark: the learned head wins on new iPhone photos.** On the independent test set, TruFor (CVPR 2023, run frozen at native resolution) scores mean patch AUROC 0.70 against the learned head's 0.945, and its top candidate lands on the edit in 3 of 10 (ours: 6); its hottest spot is on the edit in none. On the training cases it scored a higher iPhone-source AUROC (0.90 vs 0.82) and localised our texture failures (D001 0.97, D002 0.83, C006 0.90, C008 0.77), but its hottest spot landed on the edit in only 3 of 14 (ours: 8), and it raises a region on all 41 untouched native iPhone photos at its own 0.5 level. It is a benchmark only and is not part of the tool. See "TruFor benchmark".
 
 ## Evidence ladder
 
@@ -161,6 +161,18 @@ How it was run:
 - **Its integrity score barely separates edits from untouched photos** (AUROC 0.70; learned head 0.91): 9 of 41 untouched photos and 13 of 28 native edits score above 0.5.
 - **Licence:** TruFor's licence allows non-profit, informational use only, requires its notices to be kept, and requires the authors to be cited when results are published.
 - Running it on a rendered sheet or any resized or annotated copy measures the drawing, not the photo: run it on `dataset/apple/case_*/edited.*`.
+
+**On the independent test set** (`--test-set`, results in `output/trufor/compare_test.json`, sheets in `output/trufor/sheets_test/`). Neither model has seen these pairs; the learned head's side is its one-time record from `scripts/score_test_set.py`.
+
+| Test set (10 iPhone 18 Pro pairs) | Learned head (shipped) | TruFor |
+|---|---|---|
+| Mean / median patch AUROC | **0.945 / 0.971** | 0.700 / 0.727 |
+| Top candidate on the edit | **6 / 10** | 3 / 10 |
+| Hottest patch inside the edit | **4 / 10** | 0 / 10 |
+| Top-2% patches inside the edit | **0.19** | 0.03 |
+
+- TruFor's training-case advantage does not carry over: on these small edits it mostly lights object boundaries and busy structure (A002: palm trunks, the mascot's outline and the skyline; A006: 0.36, below chance).
+- It still does better on repeated structure: A003 (lantern wall) 0.97 against the learned head's 0.80, but its heat covers the whole lantern texture, so its hottest spot is off the edit. Both are weak on A010 (fill against plain sky: 0.71 and 0.85).
 
 ## Blind handcrafted-signal experiment
 
