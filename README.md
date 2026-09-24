@@ -58,3 +58,24 @@ All members should test their edited images with each tool below and compare the
 - [Scanly](https://scanly.co/authenticity)
 
 Record the tool, test date, verdict/score, and any inaccuracies or testing difficulties in each case's `notes.md`, with screenshots where useful. If a tool cannot be tested, note the reason.
+
+## Cross-editor refinement
+
+The default `balanced` profile checks PNG files for locally broken JPEG DCT
+coefficient consistency, including JPEG history retained after conversion to PNG.
+It preserves the previous JPEG scoring branch. Use `--profile legacy` to reproduce
+the old detector or `--profile contextual` for experimental content-matched noise
+analysis. Scores remain anomaly strengths, not probabilities of AI editing.
+
+```powershell
+python -m genedittrace analyze dataset/local/case_A001/edited.png --output output/krea
+python scripts/dataset_audit.py dataset --profile legacy --output output/refinement/baseline
+python scripts/dataset_audit.py dataset --profile balanced --output output/refinement/balanced
+python scripts/evaluate_dataset.py dataset
+python -m unittest discover -s tests -v
+```
+
+See [REFINEMENT.md](REFINEMENT.md) for findings and limitations. The supplied Krea
+example improves substantially, but the three Apple edits remain unreliable.
+Comparison masks are automatically derived from original/edited pairs and need
+manual review. They are not exact ground-truth masks or a held-out benchmark.

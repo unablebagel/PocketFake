@@ -5,5 +5,5 @@ __pycache__/
 .pytest_cache/
 
 # Generated analysis artifacts
-!output/.gitkeep
+/output/
 
