@@ -1,6 +1,6 @@
 # Detecting Apple Photos Clean Up
 
-Status as of 2026-09-24 (33 real Clean Up pairs, 14 of them from iPhone photos; 49 untouched iPhone photos). Pixel evidence is primary. Metadata is a fallback that only corroborates, because it can be stripped or forged.
+Status as of 2026-09-25 (33 real Clean Up training pairs, 14 of them from iPhone photos; 49 untouched iPhone photos; a separate 10-pair iPhone test set that is never trained on). Pixel evidence is primary. Metadata is a fallback that only corroborates, because it can be stripped or forged.
 
 Scope: original-quality files. WhatsApp copies and re-compressed files are out of scope for now. The training script can still include them with `--reshares`.
 
@@ -26,6 +26,8 @@ The goal is localisation: highlight the areas an examiner should inspect in a su
 5. **Whole-image decision: usable on native files at a strict threshold.** A held-out image score of at least 0.90 catches 17 of 28 edits and flags 2 of 41 untouched native iPhone photos (5%).
 6. **Calibrated regions on untouched native iPhone photos: improved but not solved.** At the independent threshold, calibrated on non-Apple originals only, 10 of 41 untouched native iPhone photos raise a region (was 23 of 41 without context). The shipped threshold is 0.80, calibrated on the untouched iPhone maps as well. Treat regions and the image score as leads, not verdicts.
 7. **Metadata fallback.** When Apple's declaration survives, it names the product: `Credit = "Apple Photos Generative Edit: Clean Up"` plus DigitalSourceType. Use it only as corroboration.
+8. **Independent iPhone test set: the held-out estimate holds up.** Scored once with the shipped head on 10 new iPhone 18 Pro pairs with small edits (0.17–2.1% of the frame): the top candidate lands on the edit in 6 of 10 (held-out estimate: 8 of 14), mean patch AUROC 0.945. Misses: a fill inside repeated lanterns (A003) and a fill against plain sky (A010). The whole-image score does not work at this edit size. See "Independent iPhone test set".
+9. **TruFor benchmark: better on busy textures, far more false highlights.** TruFor (CVPR 2023), run frozen at native resolution, scores a higher iPhone-source AUROC (0.90 vs 0.82) and localises our texture failures (D001 0.97, D002 0.83, C006 0.90, C008 0.77). But its hottest spot lands on the edit in only 3 of 14 iPhone cases (ours: 8), and it raises a region on all 41 untouched native iPhone photos at its own 0.5 level. It is a benchmark only and is not part of the tool. See "TruFor benchmark".
 
 ## Evidence ladder
 
@@ -58,7 +60,9 @@ The goal is localisation: highlight the areas an examiner should inspect in a su
   .venv\Scripts\python -m genedittrace analyze dataset\apple\case_A003\edited.jpg -o output\A003 --learned
   ```
   The first run downloads DINOv2 through `torch.hub`, about 90 MB. A CUDA or ROCm GPU is used when PyTorch sees one. On CPU, a 12 MP image takes about 15 s; a context head holds the whole feature grid in memory, about 0.8 GB for a 24 MP photo.
-- **Retraining:** rerun `scripts/train_patch_head.py` whenever pairs or untouched photos are added. Per-image rows are cached in `output/context_rows`, so only new images are extracted. With the cache warm, the 33-pair run took about 90 min on a laptop CPU, mostly for scoring held-out cases and untouched photos. Then:
+
+  On the Windows desktop with the AMD RX 7800 XT, use Python 3.12 and AMD's ROCm wheels instead of the CPU wheel (driver 26.2.2 or later; see AMD's "Install PyTorch via PIP" page for Windows): install `rocm_sdk_core`, `rocm_sdk_devel`, `rocm_sdk_libraries_custom` and `rocm` 7.2.1, then `torch 2.9.1+rocm7.2.1` and `torchvision 0.24.1+rocm7.2.1`, all from `https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/`. `torch.cuda.is_available()` is then True.
+- **Retraining:** rerun `scripts/train_patch_head.py` whenever pairs or untouched photos are added. Per-image rows are cached in `output/context_rows`, so only new images are extracted. With the cache warm, the 33-pair run took about 90 min on a laptop CPU, mostly for scoring held-out cases and untouched photos. On the RX 7800 XT, the full run from a cold cache took about 80 min (feature extraction 29 min) and reproduced `head.eval.json` to within 0.0001 AUROC per case. The GPU only runs DINOv2; context features and head fitting still run on the CPU. Then:
   - `scripts/render_held_out_cases.py [--cases "case_C*"]` renders each case's held-out heatmap beside the true edit, to `output/held_out_cases/` with a `summary.json`;
   - `scripts/evaluate_fusion.py` compares the learned, visual and fused maps on the held-out heads;
   - `scripts/experiment_context_heads.py` reruns the with/without-context and iPhone-only comparison, with `--render` for three-panel sheets.
@@ -106,6 +110,58 @@ On the 19-pair set, the fused map beat the learned map on the smallest re-shared
 - **The shipped head is not validated on re-shared or re-compressed copies.** It was trained on original-quality files only; retrain with `--reshares` to measure it.
 - **The reference masks are derived from paired differences**, so they include Apple's feathered blend halo.
 
+## Independent iPhone test set
+
+`dataset/apple/test/test_A001`–`test_A010`: 10 Clean Up pairs from an iPhone 18 Pro (iOS 27), captured 2026-09-24. Every edit carries Apple's Clean Up declaration and every original has none. Training, the context experiments and the held-out renders read only `dataset/apple/case_*` and `untouched/`, so these pairs are never trained or tuned on.
+
+`scripts/score_test_set.py` scored them once with the shipped head and its shipped threshold (0.8003). The record is `output/test_set/summary.json`, with one sheet per pair. The script refuses to overwrite an existing record; rerun it with `--force` only if the test set itself changes, never to try another model on it. A future model should be compared on this set once, after all its choices are fixed on the training cases.
+
+The edits are small: 0.17–2.1% of the frame (training edits mostly 1–10%).
+
+| | Test set (10 iPhone 18 Pro pairs) | Held-out estimate (14 iPhone-source training cases) |
+|---|---|---|
+| Mean / median patch AUROC | 0.945 / 0.971 | 0.825 / 0.940 |
+| Top candidate on the edit | **6 / 10** | 8 / 14 |
+| Edit among the top 3 candidates | 7 / 10 | – |
+| Hottest patch inside the edit | 4 / 10 | 8 / 14 |
+| Edits with a calibrated region on the edit | 6 / 10 | – |
+| Calibrated regions off the edit | 11, in 5 photos | – |
+| Image score ≥ 0.90 | 2 / 10 | 17 / 28 (native, all sources) |
+| Image score: edit vs own original | 0.80 | 0.87 (native, all sources) |
+
+- **The top-candidate rate (60%) matches the held-out estimate (57%)**, which suggests the held-out numbers are not badly overfitted by the design choices made on those cases.
+- **AUROC is inflated by the small edits**: almost every patch is an easy negative. Top-2% precision is capped by edit size (a 0.25% edit can fill at most 12.5% of the top 2%); against that cap the head reaches 52% on average, and 95–96% on A007 and A008.
+- **Misses:** A003 (fill inside a wall of repeated lanterns, the same failure class as D001 and D002), A010 (a hanging object removed against plain sky: the map is almost flat), and A006 (partial).
+- **False highlights remain:** A001 and A008 each raise 4 calibrated regions off the edit, and 4 of 10 edits raise no calibrated region. Ranked candidates are more useful than calibrated regions here.
+- **The whole-image score does not work at this edit size.**
+- One phone model, and 10 cases: one case moves a rate by 10 points.
+
+## TruFor benchmark
+
+TruFor (Guillaro et al., "TruFor: Leveraging all-round clues for trustworthy image forgery detection and localization", CVPR 2023, GRIP-UNINA) was run as an external baseline on the same 33 training cases and the 49 untouched photos (`scripts/compare_trufor.py`, results in `output/trufor/compare.json`, iPhone-source sheets in `output/trufor/sheets/`). It was never trained on this data, so every case is held out for it.
+
+**TruFor is a benchmark only.** It is not part of the tool, and none of its outputs or features are used to train the learned head.
+
+How it was run:
+- released weights, frozen, from the local TruFor install (not in this repository; the weights file is copied out of the `trufor` Docker image into the gitignored `models/trufor/`);
+- **native resolution, whole image in one pass**, as in TruFor's reference inference. Tiling is not a substitute: TruFor has image-global operations (attention, global pooling in its fusion modules, confidence pooling), and tiles changed its answer (B001 AUROC 0.90, 0.67 and 0.91 with 1024, 1536 and 2048 px tiles). To fit 24 MP in 16 GB, four exact rewrites are applied at run time: Noiseprint++ in tiles with a halo, query-chunked attention, row-banded Mix-FFN and decoder. They match the original model to 1.5e-6 and the Docker output to 4e-4;
+- JPEG decoded with the Pillow in TruFor's reference Docker image. TruFor is decoder-sensitive: Pillow 12 moved one test JPEG's score from 0.09 to 0.17;
+- the map pooled to the 14 px patch grid and 3×3-smoothed, and scored with the same metrics as the learned head.
+
+| | iPhone-source (14) | | Samsung/Pixel-source (14) | | Already re-shared (5) | |
+|---|---|---|---|---|---|---|
+| | TruFor | Learned head | TruFor | Learned head | TruFor | Learned head |
+| Mean patch AUROC | 0.896 | 0.825 | 0.992 | 0.986 | 0.820 | 0.835 |
+| Top-2% patches inside the edit | 0.48 | 0.38 | 0.65 | 0.62 | 0.25 | 0.23 |
+| Hottest patch inside the edit | 3 / 14 | **8 / 14** | 8 / 14 | 10 / 14 | 2 / 5 | 1 / 5 |
+| Top candidate on the edit | 8 / 14 | 8 / 14 | 10 / 14 | 11 / 14 | 2 / 5 | 2 / 5 |
+
+- **TruFor localises the learned head's texture failures:** D001 0.43 → 0.97, D002 0.43 → 0.83, C006 0.64 → 0.90, C008 0.50 → 0.77. It loses on C009 (0.86 → 0.64, heat on the frame edge) and D003 (0.94 → 0.70). So these fills are detectable from pixel evidence.
+- **But its map saturates on clean iPhone photos:** at its own 0.5 level it raises a region on 41 of 41 untouched native iPhone photos (the learned head: 10 of 41 at its independent threshold). The median untouched photo peaks at 0.97, and it takes a level of 0.98 to flag only 11 of 41, at which point only 8 of 14 iPhone edits raise any region.
+- **Its integrity score barely separates edits from untouched photos** (AUROC 0.70; learned head 0.91): 9 of 41 untouched photos and 13 of 28 native edits score above 0.5.
+- **Licence:** TruFor's licence allows non-profit, informational use only, requires its notices to be kept, and requires the authors to be cited when results are published.
+- Running it on a rendered sheet or any resized or annotated copy measures the drawing, not the photo: run it on `dataset/apple/case_*/edited.*`.
+
 ## Blind handcrafted-signal experiment
 
 `scripts/probe_blind_signals.py dataset/apple` computes each signal from the edited image only. It reports two AUROCs: fill against the whole image, and fill against a same-scene ring just outside the blend halo.
@@ -139,12 +195,11 @@ Each signal flips direction on at least one case, because the result is driven b
 
 ## Next steps
 
-1. **A different kind of evidence for the remaining failures.** Context does not rescue C008 (foliage), D001 (escalator) or D002 (tiles). Options:
-   - a low-level camera-noise stream next to DINOv2, for example Noiseprint++ from TruFor;
+1. **A stronger model.** DINOv2 ViT-B/14 or ViT-L/14 features, or LoRA fine-tuning of the backbone (DinoLizer) on the RX 7800 XT. The context head is the baseline to beat: compare on the leave-one-case-out record first, then once on the independent test set.
+2. **Our own evidence for the remaining failures.** Context does not rescue C008 (foliage), D001 (escalator), D002 (tiles) or test A003 (repeated lanterns), and A010 (fill against plain sky) is missed. The TruFor benchmark shows these fills are detectable from pixels. Options, within our own method (TruFor itself is not used in the tool or for training):
    - the device's sensor fingerprint (PRNU) when other photos from the same phone are available, which can be tested now on the iPhone 17 and iPhone 18 Pro photos;
    - an edge- or boundary-aware target: in C006 the context head's candidates trace the fill's edge.
-2. **A stronger model.** DINOv2 ViT-B/14 or ViT-L/14 features, or LoRA fine-tuning of the backbone (DinoLizer) on a GPU (ROCm on the RX 7800 XT). The context head is the baseline to beat.
-3. **More iPhone-source pairs, aimed at the failure textures:** Clean Up on bare foliage, asphalt and grating as well as on objects, several edits per photo. Fine-tuning needs them.
+3. **More iPhone-source training pairs, aimed at the failure textures:** Clean Up on bare foliage, asphalt, grating, repeated structure and plain sky as well as on objects, several edits per photo. Fine-tuning needs them. Keep them in `case_*`, separate from the test set.
 4. **Untouched photos from other iPhone models and photographers**, for example CSAFE (30 iPhone 11/12/14 Pro devices, CC BY 4.0).
 5. **Image-level decision.** Fit an image-level classifier on pooled patch statistics, and report its false-positive rate on held-out untouched photos before trusting it.
 6. **Validate C2PA signatures** with `c2pa-python`, for the metadata fallback.
@@ -158,8 +213,9 @@ Each signal flips direction on at least one case, because the result is driven b
 - EXIF as Language, zero-shot splice localisation: [repo](https://github.com/hellomuffin/exif-as-language).
 - Apple Clean Up metadata forensics: [malwr4n6](https://www.malwr4n6.com/post/apple-intelligence-photo-forensics).
 - LaMa weights used for the proxy experiment: [Sanster/models big-lama](https://github.com/Sanster/models/releases/tag/add_big_lama).
+- TruFor, used as a benchmark: Guillaro, Cozzolino, Sud, Dufour and Verdoliva, CVPR 2023, [project page](https://grip-unina.github.io/TruFor/).
 
 ## Housekeeping
 
 - `dataset/apple/case_A002/edited.jpg` has an uncommitted change. The pixels are identical, but Windows added an `Orientation=8` tag, which breaks `compare`. The training script works around it; restore the file with `git checkout -- dataset/apple/case_A002/edited.jpg` unless the change was intended.
-- Downloaded weights live in the gitignored `models/` folder (LaMa) and in the `torch.hub` cache (DINOv2).
+- Downloaded weights live in the gitignored `models/` folder (LaMa, and TruFor in `models/trufor/`) and in the `torch.hub` cache (DINOv2).
