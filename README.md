@@ -32,6 +32,24 @@ python -m genedittrace compare `
   --output output\samsung\case_A001\comparison
 ```
 
+For the learned detector, which is trained on real Apple Clean Up pairs, install the optional `learned` extra and add `--learned`:
+
+```powershell
+python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -e .[learned]
+python -m genedittrace analyze dataset\apple\case_A003\edited.jpg --output output\apple\case_A003\analysis --learned
+```
+
+This writes `learned_overlay.png`, the primary pixel evidence, and `fused_overlay.png`, which combines it with the visual profile. Retrain with `python scripts\train_patch_head.py` after adding Apple pairs or photos in `dataset\apple\untouched`.
+
+Metadata is a fallback only. `provenance` reads Apple Clean Up credits, IPTC digital source types, and C2PA manifests from any container, including HEIC, but these can be stripped or forged:
+
+```powershell
+python -m genedittrace provenance dataset\apple\case_B001\edited.JPG
+```
+
+`analyze` also records this under `provenance` in `report.json`, after the pixel evidence. See [docs/apple-clean-up-detection.md](docs/apple-clean-up-detection.md) for results and the evidence ladder.
+
 Replace the source, case, and filename as needed. For `case_A003`, analyze `original.jpg` and skip comparison.
 
 The default `visual` profile prioritizes pixel-level fill-boundary evidence. It produces separate heatmaps for duplicated texture, pattern continuity, lighting seams, localized softness, shadow residuals, and reflection residuals. These are examiner leads rather than proof of editing. Use `--profile statistical` to preserve the legacy noise, texture, frequency, and JPEG fusion as the primary heatmap.

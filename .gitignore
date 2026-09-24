@@ -7,3 +7,6 @@ __pycache__/
 # Generated analysis artifacts
 /output/
 
+
+# Downloaded model weights
+/models/

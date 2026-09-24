@@ -15,6 +15,7 @@ from .jpeg import jpeg_features
 from .metadata import extract_metadata
 from .noise import compute_noise_residual, luminance, noise_features
 from .patches import generate_patches, rasterize_patch_scores
+from .provenance import scan_provenance
 from .report import write_report
 from .texture import texture_features
 from .visual import visual_features
@@ -46,6 +47,8 @@ def analyze_image(
     patch_size: int | None = None,
     stride: int | None = None,
     profile: str = "visual",
+    learned: bool = False,
+    learned_head: str | Path | None = None,
 ) -> dict[str, Any]:
     image_path = Path(image_path)
     if not image_path.is_file():
@@ -84,12 +87,22 @@ def analyze_image(
         if name != "fused" and (name != "jpeg" or is_jpeg)
     }
     output_paths = save_visualizations(rgb, heatmap, residual, component_maps, regions, output_dir)
+    learned_result = None
+    if learned:
+        # Imported lazily so the handcrafted pipeline keeps working without torch.
+        from .learned.analysis import learned_analysis
+
+        learned_result = learned_analysis(
+            np.asarray(image, dtype=np.uint8), output_dir, learned_head, visual_heatmap=heatmap
+        )
+        output_paths.update(learned_result["outputs"])
     report: dict[str, Any] = {
         "tool": {"name": "GenEditTrace", "version": "0.1.0"},
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "scope_statement": (
             "This analysis localizes statistical inconsistencies compatible with localized synthesis. "
-            "It does not identify a specific editing product, prove manipulation, or recover erased content."
+            "The pixel analysis does not identify a specific editing product, prove manipulation, or "
+            "recover erased content. Provenance names a product only when the file declares one."
         ),
         "image": metadata,
         "configuration": {
@@ -118,7 +131,13 @@ def analyze_image(
                 "softness_ratio", "shadow_residual", "reflection_residual",
             ]
         },
+        # With --learned, the learned detector is the primary pixel evidence; the handcrafted
+        # suspicious regions remain examiner-facing leads.
+        "learned": learned_result,
         "suspicious_regions": regions,
+        # Declared metadata is a fallback that corroborates the pixel evidence above. It never
+        # drives the regions or scores, because it is stripped by re-sharing and can be forged.
+        "provenance": scan_provenance(image_path),
         "patches": records,
         "outputs": output_paths,
     }

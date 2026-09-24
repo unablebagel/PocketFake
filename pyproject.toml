@@ -13,9 +13,18 @@ dependencies = [
   "Pillow>=10.0",
 ]
 
+[project.optional-dependencies]
+learned = [
+  "torch>=2.5",
+  "torchvision>=0.20",
+]
+
 [project.scripts]
 genedittrace = "genedittrace.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["genedittrace*"]
+
+[tool.setuptools.package-data]
+"genedittrace.learned" = ["weights/*.npz"]
 

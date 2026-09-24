@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .pair import compare_pair
 from .pipeline import analyze_image
+from .provenance import scan_provenance
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -28,6 +29,19 @@ def _parser() -> argparse.ArgumentParser:
         "--profile", choices=("visual", "statistical"), default="visual",
         help="visual prioritizes seams and pattern continuity; statistical preserves the legacy residual fusion",
     )
+    analyze.add_argument(
+        "--learned", action="store_true",
+        help="add the learned DINOv2 patch detector as primary pixel evidence (needs the learned extra)",
+    )
+    analyze.add_argument(
+        "--learned-head", type=Path, default=None,
+        help="trained head .npz; defaults to genedittrace/learned/weights/head.npz",
+    )
+    provenance = subparsers.add_parser(
+        "provenance",
+        help="report declared generative-edit provenance (XMP, IPTC, C2PA) for any image container",
+    )
+    provenance.add_argument("image", type=Path)
     compare = subparsers.add_parser(
         "compare", help="align an edited/original pair and derive a reference mask"
     )
@@ -41,6 +55,14 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _print_provenance(provenance: dict) -> None:
+    print(f"Provenance verdict: {provenance['verdict']}")
+    for finding in provenance["findings"]:
+        print(f"- {finding}")
+    if provenance["verdict"] == "no_provenance_markers":
+        print("- no generative-edit declaration found; absence does not show the image is unedited")
+
+
 def _print_report(report: dict) -> None:
     image = report["image"]
     resolution = image["resolution"]
@@ -49,7 +71,19 @@ def _print_report(report: dict) -> None:
     jpeg = image.get("jpeg")
     quality = jpeg.get("quality_estimate") if jpeg else None
     print(f"JPEG quality estimate: {quality if quality is not None else 'not applicable'}")
-    print("\nSuspicious regions:")
+    learned = report.get("learned")
+    if learned:
+        print("\nPrimary pixel evidence: learned detector")
+        print(f"Image score: {learned['image_score']:.3f}")
+        print(f"Calibrated regions (probability >= {learned['region_threshold']:.3f}):")
+        if not learned["calibrated_regions"]:
+            print("None exceeded the calibrated threshold.")
+        for number, region in enumerate(learned["calibrated_regions"], start=1):
+            print(f"L{number}: bbox {region['bbox']} peak {region['score']:.3f} over {region['patch_count']} patches")
+        print("Ranked candidates (top 2% of this image; where to look, not whether edited):")
+        for number, region in enumerate(learned["ranked_candidates"], start=1):
+            print(f"C{number}: bbox {region['bbox']} over {region['patch_count']} patches")
+    print("\nHandcrafted suspicious regions:" if learned else "\nSuspicious regions:")
     regions = report["suspicious_regions"]
     if not regions:
         print("No region exceeded the relative anomaly threshold.")
@@ -60,6 +94,8 @@ def _print_report(report: dict) -> None:
         print("Evidence:")
         for evidence in region["evidence"]:
             print(f"- {evidence['description']} (signal strength {evidence['strength']:.3f})")
+    print("\nMetadata fallback (corroboration only; strippable and forgeable):")
+    _print_provenance(report["provenance"])
     print("\nOutputs:")
     for name, path in report["outputs"].items():
         print(f"{name}: {path}")
@@ -73,9 +109,16 @@ def main(argv: list[str] | None = None) -> None:
             if args.image.suffix.lower() not in {".jpg", ".jpeg", ".png"}:
                 raise ValueError("Input must be a JPEG or PNG image")
             report = analyze_image(
-                args.image, args.output, args.patch_size, args.stride, args.profile
+                args.image, args.output, args.patch_size, args.stride, args.profile,
+                learned=args.learned, learned_head=args.learned_head,
             )
             _print_report(report)
+        elif args.command == "provenance":
+            if not args.image.is_file():
+                raise FileNotFoundError(f"Image not found: {args.image}")
+            provenance = scan_provenance(args.image)
+            _print_provenance(provenance)
+            print(f"\n{provenance['limitations']}")
         elif args.command == "compare":
             result = compare_pair(args.edited, args.original, args.output, args.report)
             alignment = result["alignment"]
