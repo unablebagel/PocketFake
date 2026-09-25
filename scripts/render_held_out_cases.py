@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from genedittrace.learned.analysis import _rank, _to_pixels, find_learned_regions
 from genedittrace.learned.detector import PatchHead, score_map, smooth_patches
-from genedittrace.learned.features import PATCH, DinoPatchFeatures
+from genedittrace.learned.features import DEFAULT_BACKBONE, PATCH, DinoPatchFeatures
 from genedittrace.visualization import colorize_heatmap
 from train_patch_head import APPLE, REPOSITORY, load_pair
 
@@ -103,7 +103,7 @@ def main() -> None:
 
     threshold = json.loads(args.eval.read_text(encoding="utf-8"))["region_threshold"]
     args.output.mkdir(parents=True, exist_ok=True)
-    extractor = DinoPatchFeatures()
+    extractors: dict[str, DinoPatchFeatures] = {}
     summary = {}
     for case in sorted(APPLE.glob(args.cases)):
         head_path = args.loo_heads / f"{case.name}.npz"
@@ -111,7 +111,11 @@ def main() -> None:
             print(f"{case.name}: no held-out head at {head_path}; run scripts/train_patch_head.py first")
             continue
         edited, _, mask = load_pair(case)
-        smoothed = smooth_patches(score_map(extractor, PatchHead.load(head_path), edited))
+        head = PatchHead.load(head_path)
+        backbone = head.metadata.get("backbone", DEFAULT_BACKBONE)
+        if backbone not in extractors:
+            extractors[backbone] = DinoPatchFeatures(backbone)
+        smoothed = smooth_patches(score_map(extractors[backbone], head, edited))
         calibrated = find_learned_regions(smoothed, threshold)
         candidates = find_learned_regions(_rank(smoothed), CANDIDATE_RANK)
         summary[case.name] = evaluate(smoothed, mask, calibrated, candidates)

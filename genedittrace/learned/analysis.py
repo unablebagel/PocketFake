@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 
 from ..visualization import colorize_heatmap
 from .detector import PatchHead, image_score, score_map, smooth_patches
-from .features import PATCH, DinoPatchFeatures
+from .features import DEFAULT_BACKBONE, PATCH, DinoPatchFeatures
 
 DEFAULT_HEAD = Path(__file__).resolve().parent / "weights" / "head.npz"
 
@@ -110,7 +110,8 @@ def learned_analysis(
             f"Learned head not found at {head_path}; train one with scripts/train_patch_head.py"
         )
     head = PatchHead.load(head_path)
-    extractor = DinoPatchFeatures()
+    backbone = head.metadata.get("backbone", DEFAULT_BACKBONE)
+    extractor = DinoPatchFeatures(backbone)
     probabilities = score_map(extractor, head, rgb)
     smoothed = smooth_patches(probabilities)
     threshold = float(head.metadata.get("region_threshold", 0.5))
@@ -133,10 +134,10 @@ def learned_analysis(
         _save_map(rgb, _to_pixels(fused, height, width), find_learned_regions(fused, candidate_rank), "F",
                   paths["fused_heatmap"], paths["fused_overlay"])
     return {
-        "model": ("DINOv2 ViT-S/14 frozen patch features (blocks 3, 6, 9, 12) plus their differences from "
-                  "the surrounding ring of patches and the image mean, with a logistic head"
+        "model": (f"frozen DINOv2 {backbone} patch features (blocks 3, 6, 9, 12) plus their differences "
+                  "from the surrounding ring of patches and the image mean, with a logistic head"
                   if head.weights.size == 3 * extractor.dims else
-                  "DINOv2 ViT-S/14 frozen patch features (blocks 3, 6, 9, 12) with a logistic head"),
+                  f"frozen DINOv2 {backbone} patch features (blocks 3, 6, 9, 12) with a logistic head"),
         "head": str(head_path.resolve()),
         "training": head.metadata,
         "image_score": round(image_score(probabilities), 4),

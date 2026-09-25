@@ -70,31 +70,37 @@ def align_original_to_edit(
     }
 
 
-def _largest_component(binary: np.ndarray) -> np.ndarray:
+# A changed region other than the largest is kept as a further edit only if it covers at least
+# this fraction of the frame and its mean difference is at least this many 8-bit levels. Weaker
+# regions (about 12-17 levels in the dataset) follow shadows and Apple's re-blending around a fill.
+MIN_REGION_FRACTION = 0.0002
+MIN_REGION_DIFFERENCE = 25.0
+
+
+def _components(binary: np.ndarray) -> list[np.ndarray]:
+    """8-connected components of ``binary``, largest first."""
     height, width = binary.shape
     visited = np.zeros(binary.shape, dtype=bool)
-    best: list[tuple[int, int]] = []
-    for start_y, start_x in zip(*np.nonzero(binary & ~visited), strict=True):
+    found: list[np.ndarray] = []
+    for start_y, start_x in zip(*np.nonzero(binary), strict=True):
         if visited[start_y, start_x]:
             continue
-        component: list[tuple[int, int]] = []
+        members: list[tuple[int, int]] = []
         queue = deque([(int(start_y), int(start_x))])
         visited[start_y, start_x] = True
         while queue:
             y, x = queue.popleft()
-            component.append((y, x))
+            members.append((y, x))
             for ny in range(max(0, y - 1), min(height, y + 2)):
                 for nx in range(max(0, x - 1), min(width, x + 2)):
                     if binary[ny, nx] and not visited[ny, nx]:
                         visited[ny, nx] = True
                         queue.append((ny, nx))
-        if len(component) > len(best):
-            best = component
-    result = np.zeros(binary.shape, dtype=bool)
-    if best:
-        ys, xs = zip(*best, strict=True)
-        result[np.asarray(ys), np.asarray(xs)] = True
-    return result
+        component = np.zeros(binary.shape, dtype=bool)
+        ys, xs = zip(*members, strict=True)
+        component[np.asarray(ys), np.asarray(xs)] = True
+        found.append(component)
+    return sorted(found, key=lambda component: -int(component.sum()))
 
 
 def _fill_holes(binary: np.ndarray) -> np.ndarray:
@@ -141,16 +147,26 @@ def derive_reference_mask(
     )
     rough = Image.fromarray(np.uint8(small_difference > threshold) * 255, mode="L")
     rough = rough.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MinFilter(7))
-    component = _fill_holes(_largest_component(np.asarray(rough) > 0))
+    # A photo can have several separate Clean Up edits: keep the largest changed region, plus every
+    # other region that is large and strong enough to be a fill rather than re-blending.
+    regions = [_fill_holes(component) for component in _components(np.asarray(rough) > 0)]
+    kept = regions[:1] + [
+        region for region in regions[1:]
+        if region.mean() >= MIN_REGION_FRACTION and float(small_difference[region].mean()) >= MIN_REGION_DIFFERENCE
+    ]
+    combined = np.logical_or.reduce(kept) if kept else np.zeros(small_difference.shape, dtype=bool)
     mask = np.asarray(
-        Image.fromarray(np.uint8(component) * 255, mode="L").resize(
+        Image.fromarray(np.uint8(combined) * 255, mode="L").resize(
             (difference.shape[1], difference.shape[0]), Image.Resampling.NEAREST
         )
     ) > 0
     ys, xs = np.nonzero(mask)
     bbox = [int(xs.min()), int(ys.min()), int(xs.max() + 1), int(ys.max() + 1)] if len(xs) else None
     details = {
-        "method": "robust paired RGB difference, morphological closing, largest component, and hole filling",
+        "method": (f"robust paired RGB difference, morphological closing and hole filling; the largest changed "
+                   f"region plus every other region covering at least {100 * MIN_REGION_FRACTION:g}% of the frame "
+                   f"with a mean difference of at least {MIN_REGION_DIFFERENCE:g} levels"),
+        "regions": len(kept),
         "difference_threshold_8bit": round(threshold, 6),
         "background_difference_median": round(median, 6),
         "background_difference_mad": round(mad, 6),

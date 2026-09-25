@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from genedittrace.learned.analysis import DEFAULT_HEAD, _rank, find_learned_regions
 from genedittrace.learned.detector import PatchHead, image_score, score_map, smooth_patches
-from genedittrace.learned.features import DinoPatchFeatures, patch_labels
+from genedittrace.learned.features import DEFAULT_BACKBONE, DinoPatchFeatures, patch_labels
 from experiment_context_heads import localisation
 from render_held_out_cases import CANDIDATE_RANK, evaluate, render
 from train_patch_head import APPLE, REPOSITORY, auroc, load_pair
@@ -36,6 +36,7 @@ from train_patch_head import APPLE, REPOSITORY, auroc, load_pair
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--test", type=Path, default=APPLE / "test")
+    parser.add_argument("--pattern", default="test_*", help="glob of pair folders under --test")
     parser.add_argument("--head", type=Path, default=DEFAULT_HEAD)
     parser.add_argument("--output", type=Path, default=REPOSITORY / "output" / "test_set")
     parser.add_argument("--force", action="store_true", help="overwrite an existing record")
@@ -48,10 +49,12 @@ def main() -> None:
     args.output.mkdir(parents=True, exist_ok=True)
     head = PatchHead.load(args.head)
     threshold = float(head.metadata["region_threshold"])
-    extractor = DinoPatchFeatures()
+    extractor = DinoPatchFeatures(head.metadata.get("backbone", DEFAULT_BACKBONE))
 
     per_case: dict[str, dict] = {}
-    for case in sorted(args.test.glob("test_*")):
+    for case in sorted(args.test.glob(args.pattern)):
+        if not (list(case.glob("original.*")) and list(case.glob("edited.*"))):
+            continue
         edited, original, mask = load_pair(case)
         probabilities = score_map(extractor, head, edited)
         smoothed = smooth_patches(probabilities)

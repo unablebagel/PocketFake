@@ -17,6 +17,7 @@ import torch
 PATCH = 14
 TILE = 37 * PATCH
 LAYERS = (2, 5, 8, 11)
+DEFAULT_BACKBONE = "dinov2_vits14"  # heads record their backbone in metadata["backbone"]
 _MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 _STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
@@ -29,7 +30,7 @@ class TileFeatures:
 
 
 class DinoPatchFeatures:
-    def __init__(self, model_name: str = "dinov2_vits14", layers: tuple[int, ...] = LAYERS):
+    def __init__(self, model_name: str = DEFAULT_BACKBONE, layers: tuple[int, ...] = LAYERS):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.model = torch.hub.load("facebookresearch/dinov2", model_name, verbose=False).eval().to(self.device)
         self.layers = layers

@@ -374,6 +374,9 @@ def main() -> None:
     parser.add_argument("--test-set", action="store_true",
                         help="score the independent test set (dataset/apple/test) against the shipped head's one-time "
                              "record (output/test_set/summary.json) instead of the training cases' held-out record")
+    parser.add_argument("--pairs", type=Path, help="another folder of original/edited pairs (e.g. dataset/samsung), "
+                        "compared against a learned-head record given with --test-record")
+    parser.add_argument("--pattern", default="case_*", help="glob of pair folders under --pairs")
     parser.add_argument("--test-record", type=Path, default=REPOSITORY / "output" / "test_set" / "summary.json")
     parser.add_argument("--no-untouched", action="store_true", help="skip the untouched photos")
     parser.add_argument("--extras", action="store_true",
@@ -394,10 +397,15 @@ def main() -> None:
                  "whole image in one pass (exact memory-bounded rewrites: halo-tiled Noiseprint++, query-chunked "
                  "attention, row-banded Mix-FFN and decoder)")
     print(f"TruFor on {runner.trufor.device}; {inference}; decode: {args.decode}", flush=True)
-    root, pattern = (APPLE / "test", "test_*") if args.test_set else (APPLE, "case_*")
+    if args.pairs:
+        root, pattern = args.pairs, args.pattern
+    else:
+        root, pattern = (APPLE / "test", "test_*") if args.test_set else (APPLE, "case_*")
+    # Map-cache keys must not collide with the Apple cases, which share folder names.
+    prefix = f"{args.pairs.name}_" if args.pairs else ""
     cases = [case for case in sorted(root.glob(pattern)) if fnmatch(case.name, args.cases or pattern)
              and list(case.glob("original.*")) and list(case.glob("edited.*"))]
-    if args.test_set:
+    if args.test_set or args.pairs:
         # The learned head's side is its one-time test-set record (scripts/score_test_set.py).
         record = json.loads(args.test_record.read_text(encoding="utf-8"))["per_case"]
         ours_auroc = {name: value["patch_auroc"] for name, value in record.items()}
@@ -414,13 +422,13 @@ def main() -> None:
         edited, original, mask = load_pair(case)
         edited_path = next(iter(sorted(case.glob("edited.*"))))
         original_path = next(iter(sorted(case.glob("original.*"))))
-        result = runner(f"{case.name}_edited", edited_path, edited)
+        result = runner(f"{prefix}{case.name}_edited", edited_path, edited)
         metrics = case_metrics(result, mask, args.region_threshold)
         if args.extras:
-            metrics["integrity_score_original"] = round(runner(f"{case.name}_original", original_path, original)["score"], 4)
+            metrics["integrity_score_original"] = round(runner(f"{prefix}{case.name}_original", original_path, original)["score"], 4)
         ours = ours_summary.get(case.name, {})
         per_case[case.name] = {
-            "group": source_group(case), "trufor": metrics,
+            "group": args.pairs.name if args.pairs else source_group(case), "trufor": metrics,
             "ours": {"patch_auroc": ours_auroc.get(case.name),
                      "top2pct_inside_edit": ours.get("top2pct_patches_inside_edit"),
                      "peak_inside_edit": ours.get("peak_patch_inside_edit"),
@@ -433,7 +441,9 @@ def main() -> None:
               f"[{result['tiles']} tiles, {result['seconds']}s]", flush=True)
 
     groups = {}
-    for name in ("iphone", "samsung_pixel", "re_shared"):
+    present = {value["group"] for value in per_case.values()}
+    for name in [group for group in ("iphone", "samsung_pixel", "re_shared") if group in present] + sorted(
+            present - {"iphone", "samsung_pixel", "re_shared"}):
         members = [value for value in per_case.values() if value["group"] == name]
         if not members:
             continue
@@ -517,7 +527,7 @@ def main() -> None:
             edited, _, mask = load_pair(case)
             head = DEFAULT_HEAD if args.test_set else args.loo_heads / f"{case.name}.npz"
             ours = smooth_patches(score_map(extractor, PatchHead.load(head), edited))
-            trufor = smooth_patches(runner(f"{case.name}_edited", next(iter(sorted(case.glob("edited.*")))), edited)["map"])
+            trufor = smooth_patches(runner(f"{prefix}{case.name}_edited", next(iter(sorted(case.glob("edited.*")))), edited)["map"])
             rows, columns = trufor.shape
             labels = patch_labels(mask.astype(np.float32), positive=0.5, negative=0.05)[:rows, :columns]
             maps = {("learned head (shipped)" if args.test_set else "learned head (held out)"): ours[:rows, :columns],
@@ -527,7 +537,7 @@ def main() -> None:
             print(f"  rendered {case.name}", flush=True)
 
     args.output.mkdir(parents=True, exist_ok=True)
-    suffix = (("_test" if args.test_set else "") + ("" if args.decode == "reference" else f"_{args.decode}")
+    suffix = ((f"_{args.pairs.name}" if args.pairs else "_test" if args.test_set else "") + ("" if args.decode == "reference" else f"_{args.decode}")
               + (f"_tile{args.tile}" if args.tile else ""))
     (args.output / f"compare{suffix}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report["groups"], indent=2))

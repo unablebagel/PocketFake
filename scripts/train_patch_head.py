@@ -42,7 +42,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from genedittrace.learned.detector import PatchHead, image_score, score_map, smooth_patches
-from genedittrace.learned.features import DinoPatchFeatures, context, feature_grid, patch_labels, with_context
+from genedittrace.learned.features import DEFAULT_BACKBONE, DinoPatchFeatures, context, feature_grid, patch_labels, with_context
 from genedittrace.pair import align_original_to_edit, derive_reference_mask
 
 REPOSITORY = Path(__file__).resolve().parents[1]
@@ -252,13 +252,15 @@ def main() -> None:
     parser.add_argument("--loo-heads", type=Path, default=REPOSITORY / "output" / "loo_heads")
     parser.add_argument("--untouched-folds", type=int, default=4)
     parser.add_argument("--l2", type=float, default=1e-2)
+    parser.add_argument("--backbone", default=DEFAULT_BACKBONE,
+                        help="torch.hub DINOv2 model, e.g. dinov2_vitb14; use a separate --cache, --save and --loo-heads")
     parser.add_argument("--reshares", action="store_true",
                         help="also train and evaluate on simulated re-shares and WhatsApp copies")
     args = parser.parse_args()
     torch.manual_seed(0)
     from genedittrace.learned.analysis import find_learned_regions
 
-    extractor = DinoPatchFeatures()
+    extractor = DinoPatchFeatures(args.backbone)
     cases = [case for case in sorted(APPLE.glob("case_*"))
              if list(case.glob("original.*")) and list(case.glob("edited.*"))]
     photos = untouched_photos()
@@ -284,7 +286,7 @@ def main() -> None:
     held_out: dict[str, dict] = {}
     for case in cases:
         head = fit([name for name in rows if name != case.name], list(negatives))
-        head.save(args.loo_heads / f"{case.name}.npz", metadata={"held_out": case.name})
+        head.save(args.loo_heads / f"{case.name}.npz", metadata={"held_out": case.name, "backbone": args.backbone})
         edited, original, mask = load_pair(case)
         native_source = camera_native(next(iter(sorted(case.glob("original.*")))))
         originals = {name: image for name, image, _ in variants(original, _seed(case.name), reshares=args.reshares)}
@@ -366,7 +368,8 @@ def main() -> None:
 
     metadata = {
         "train_on": "apple pairs + untouched photos",
-        "features": "DINOv2 ViT-S/14 patch features + differences from the surrounding ring and the image mean",
+        "backbone": args.backbone,
+        "features": f"DINOv2 {args.backbone} patch features + differences from the surrounding ring and the image mean",
         "reshares": args.reshares,
         "apple_cases": [case.name for case in cases],
         "untouched_photos": [path.name for path in photos],
