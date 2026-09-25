@@ -149,9 +149,9 @@ def learned_analysis(
         "limitations": (
             "Trained on 33 real Apple Clean Up pairs (14 of iPhone photos) and 49 untouched iPhone "
             "photos, as original-quality files. Calibrated regions exceed a probability that only 0.1% "
-            "of patches in untouched photos exceed, but about 1 in 4 untouched native iPhone photos "
-            "still raises one. Localisation is weaker on iPhone-source photos, fails on edits inside "
-            "busy foliage, asphalt or fine repeated structure, and has not been validated on "
+            "of patches in untouched photos exceed, but about 1 in 5 untouched native iPhone photos "
+            "still raises one. Localisation is weaker on iPhone-source photos and on edits inside "
+            "busy foliage, fine repeated structure or plain sky, and has not been validated on "
             "re-shared or re-compressed copies. Ranked candidates are the top 2% of every image, so "
             "they also appear in unedited images: use them to decide where to look, not whether the "
             "image was edited."

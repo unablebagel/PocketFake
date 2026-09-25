@@ -1,6 +1,6 @@
 # Detecting Apple Photos Clean Up
 
-Status as of 2026-09-25 (33 real Clean Up training pairs, 14 of them from iPhone photos; 49 untouched iPhone photos; a separate 10-pair iPhone test set that is never trained on). Pixel evidence is primary. Metadata is a fallback that only corroborates, because it can be stripped or forged.
+Status as of 2026-09-25 (33 real Clean Up training pairs, 14 of them from iPhone photos; 49 untouched iPhone photos; a separate 10-pair iPhone test set that is never trained on). **Shipped head: DINOv2 ViT-B/14 with context features, trained on corrected multi-region masks.** Its figures are in "Current shipped head"; summary items 2–9 and the older result sections were measured before the mask correction, mostly with the previous ViT-S/14 head, and are kept as history. Pixel evidence is primary. Metadata is a fallback that only corroborates, because it can be stripped or forged.
 
 Scope: original-quality files. WhatsApp copies and re-compressed files are out of scope for now. The training script can still include them with `--reshares`.
 
@@ -28,6 +28,29 @@ The goal is localisation: highlight the areas an examiner should inspect in a su
 7. **Metadata fallback.** When Apple's declaration survives, it names the product: `Credit = "Apple Photos Generative Edit: Clean Up"` plus DigitalSourceType. Use it only as corroboration.
 8. **Independent iPhone test set: the held-out estimate holds up.** Scored once with the shipped head on 10 new iPhone 18 Pro pairs with small edits (0.17–2.1% of the frame): the top candidate lands on the edit in 6 of 10 (held-out estimate: 8 of 14), mean patch AUROC 0.945. Misses: a fill inside repeated lanterns (A003) and a fill against plain sky (A010). The whole-image score does not work at this edit size. See "Independent iPhone test set".
 9. **TruFor benchmark: the learned head wins on new iPhone photos.** On the independent test set, TruFor (CVPR 2023, run frozen at native resolution) scores mean patch AUROC 0.70 against the learned head's 0.945, and its top candidate lands on the edit in 3 of 10 (ours: 6); its hottest spot is on the edit in none. On the training cases it scored a higher iPhone-source AUROC (0.90 vs 0.82) and localised our texture failures (D001 0.97, D002 0.83, C006 0.90, C008 0.77), but its hottest spot landed on the edit in only 3 of 14 (ours: 8), and it raises a region on all 41 untouched native iPhone photos at its own 0.5 level. It is a benchmark only and is not part of the tool. See "TruFor benchmark".
+10. **Mask correction: every edited region now counts.** `derive_reference_mask` used to keep only the largest changed region, so in 16 of 43 pairs (8 of the 10 test pairs) further Clean Up edits were dropped: scored as false highlights in evaluation and possibly sampled as untouched patches in training. It now keeps the largest region plus every other region covering at least 0.02% of the frame with a mean difference of at least 25 levels (weaker 12–17-level regions follow shadows and Apple's re-blending). This also fixes `pocketfake compare`. Both backbones were retrained on the corrected labels.
+11. **ViT-B/14 replaces ViT-S/14 as the shipped backbone.** With corrected masks, leave-one-case-out on iPhone-source pairs: mean patch AUROC 0.889 vs 0.823, top candidate on the edit 9 vs 8 of 14, untouched native iPhone photos with a false calibrated region 8 vs 13 of 41. On the test set the two tie on the top candidate (7 of 10), and ViT-B is better on AUROC (0.960 vs 0.941) and on the hard textures (A003 lanterns 0.90, A006 0.92, A010 sky 0.93); ViT-S raises fewer calibrated regions off the edits (8 vs 12). The test set has now been looked at under several configurations, so the next new test pairs should confirm the choice.
+12. **The detector transfers to Samsung Galaxy AI edits.** Although trained only on Apple Clean Up, the shipped head puts its top candidate on the edit in 7 of 8 Samsung Galaxy AI edits (Galaxy Z Flip6, `dataset/samsung`), and its image score separates those edits from their originals (AUROC 0.98). The one miss (A004) is a change to print on a flat cup surface.
+
+## Current shipped head
+
+`pocketfake/learned/weights/head.npz`: DINOv2 ViT-B/14 context head (9216 features per patch), trained on all 33 pairs and 49 untouched photos with corrected multi-region masks. Region threshold 0.747. Built with `scripts/train_patch_head.py --backbone dinov2_vitb14`; full record in `head.eval.json`.
+
+| Corrected masks | Shipped ViT-B/14 | ViT-S/14, same labels | TruFor (benchmark) |
+|---|---|---|---|
+| **Leave-one-case-out, iPhone-source (14):** mean patch AUROC | **0.889** | 0.823 | 0.894 |
+| top candidate on the edit / hottest patch inside the edit | **9** / **8** of 14 | 8 / 8 of 14 | 8 / 3 of 14 |
+| **Leave-one-case-out, Samsung/Pixel-source (14):** mean patch AUROC | 0.991 | 0.989 | 0.994 |
+| **Native, all sources (28):** mean / median patch AUROC | 0.940 / 0.987 | 0.906 / – | – |
+| **Untouched native iPhone photos (41) with a false calibrated region** | **8** | 13 | 41 (at its 0.5 level) |
+| **Image score: edit vs untouched iPhone** | **0.936** | – | 0.70 |
+| **Independent test set (10 iPhone 18 Pro pairs):** mean patch AUROC | **0.960** | 0.941 | 0.699 |
+| top candidate on an edit / hottest patch inside an edit | 7 / 6 of 10 | 7 / 7 of 10 | 3 / 0 of 10 |
+| calibrated regions off every edit | 12 | 8 | – |
+| **Samsung Galaxy AI edits (8):** mean patch AUROC / top candidate / hottest patch | 0.86 / **7** / **7** of 8 | 0.90 / 7 / 6 of 8 | 0.97 / 5 / 3 of 8 |
+
+- The untouched-photo and training-case figures are leave-one-case-out or cross-fitted; the test-set and Samsung figures come from the head trained on all pairs. Records: `output/fixmask/`, `output/samsung_vitb/`, `output/trufor/compare*.json` (not in git).
+- ViT-B needs the 330 MB DINOv2 ViT-B/14 download on first use and is about twice as slow as ViT-S; a single photo still takes seconds on the GPU.
 
 ## Evidence ladder
 
@@ -41,13 +64,13 @@ The goal is localisation: highlight the areas an examiner should inspect in a su
 
 ## Learned detector
 
-- **Features:** DINOv2 ViT-S/14, frozen, at native resolution with no resizing. The image is cut into 518 px tiles, and tokens from blocks 3, 6, 9 and 12 are concatenated (1536 dimensions per 14 px patch). Each patch then gets two context blocks: its features minus the mean of a ring of patches around it (radius 16, inner radius 3 excluded), and its features minus the image mean. That makes 4608 dimensions (`pocketfake/learned/features.py`, `with_context`).
+- **Features:** a frozen DINOv2 backbone at native resolution with no resizing: ViT-B/14 for the shipped head (768 dimensions per block), ViT-S/14 for earlier heads (384). The image is cut into 518 px tiles, and tokens from blocks 3, 6, 9 and 12 are concatenated (3072 dimensions per 14 px patch for ViT-B, 1536 for ViT-S). Each patch then gets two context blocks: its features minus the mean of a ring of patches around it (radius 16, inner radius 3 excluded), and its features minus the image mean. That makes 9216 dimensions for ViT-B, 4608 for ViT-S (`pocketfake/learned/features.py`, `with_context`). Each head records its backbone in `metadata["backbone"]`, and the tool and scripts build the matching extractor; heads without it are ViT-S.
 - **Training data** (`scripts/train_patch_head.py`):
   - every `dataset/apple/case_*` pair: up to 800 fill patches and 1600 untouched patches from the edit, plus 800 patches from the original;
   - every `dataset/apple/untouched/*` photo: 1600 negative patches;
   - with `--reshares` only: simulated re-shares of every image, and every real WhatsApp copy in `dataset/apple/whatsapp/` (1600 negative patches each). Copies can keep WhatsApp's own filenames. The script matches each copy to its source photo by content and keeps it in that photo's cross-fitting fold. Copies identical to their source are skipped, because WhatsApp passes small, already-compressed files through unchanged.
 
-  Images are used as stored. The head is a class-balanced L2 logistic regression. The shipped weights are `pocketfake/learned/weights/head.npz` (53 KB), with the full evaluation record in `head.eval.json`. `score_map` recognises a context head by its weight count, so older 1536-dimension heads still load.
+  Images are used as stored. The head is a class-balanced L2 logistic regression. The shipped weights are `pocketfake/learned/weights/head.npz` (100 KB), with the full evaluation record in `head.eval.json`. `score_map` recognises a context head by its weight count, so older 1536-dimension heads still load.
 - **Outputs:** 3×3-smoothed patch probabilities, then:
   - *calibrated regions*: probability above a level that only 0.1% of smoothed patches exceed, pooled over the 21 non-Apple originals (never trained on) and the cross-fitted untouched photos;
   - *ranked candidates*: the top 2% of the image's own map, which always exist, so they say where to look, not whether the image was edited;
@@ -59,10 +82,10 @@ The goal is localisation: highlight the areas an examiner should inspect in a su
   .venv\Scripts\python -m pip install -e .[learned]
   .venv\Scripts\python -m pocketfake analyze dataset\apple\case_A003\edited.jpg -o output\A003 --learned
   ```
-  The first run downloads DINOv2 through `torch.hub`, about 90 MB. A CUDA or ROCm GPU is used when PyTorch sees one. On CPU, a 12 MP image takes about 15 s; a context head holds the whole feature grid in memory, about 0.8 GB for a 24 MP photo.
+  The first run downloads DINOv2 ViT-B/14 through `torch.hub`, about 330 MB (ViT-S/14: 90 MB). A CUDA or ROCm GPU is used when PyTorch sees one. On CPU, a 12 MP image takes about 15 s; a context head holds the whole feature grid in memory, about 0.8 GB for a 24 MP photo.
 
   On the Windows desktop with the AMD RX 7800 XT, use Python 3.12 and AMD's ROCm wheels instead of the CPU wheel (driver 26.2.2 or later; see AMD's "Install PyTorch via PIP" page for Windows): install `rocm_sdk_core`, `rocm_sdk_devel`, `rocm_sdk_libraries_custom` and `rocm` 7.2.1, then `torch 2.9.1+rocm7.2.1` and `torchvision 0.24.1+rocm7.2.1`, all from `https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/`. `torch.cuda.is_available()` is then True.
-- **Retraining:** rerun `scripts/train_patch_head.py` whenever pairs or untouched photos are added. Per-image rows are cached in `output/context_rows`, so only new images are extracted. With the cache warm, the 33-pair run took about 90 min on a laptop CPU, mostly for scoring held-out cases and untouched photos. On the RX 7800 XT, the full run from a cold cache took about 80 min (feature extraction 29 min) and reproduced `head.eval.json` to within 0.0001 AUROC per case. The GPU only runs DINOv2; context features and head fitting still run on the CPU. Then:
+- **Retraining:** rerun `scripts/train_patch_head.py` whenever pairs or untouched photos are added. Per-image rows are cached in `output/context_rows`, so only new images are extracted. With the cache warm, the 33-pair run took about 90 min on a laptop CPU, mostly for scoring held-out cases and untouched photos. On the RX 7800 XT, the full run from a cold cache took about 80 min (feature extraction 29 min) and reproduced `head.eval.json` to within 0.0001 AUROC per case. The GPU only runs DINOv2; context features and head fitting still run on the CPU. Measured on the RX 7800 XT with a warm cache: a full retrain with evaluation takes about 47 min for ViT-S and 1 h 36 min for ViT-B (`--backbone dinov2_vitb14`, with its own `--cache`, `--save` and `--loo-heads`); held-out sheets add 12 and 20 min, and scoring the test set 7 and 13 min. Then:
   - `scripts/render_held_out_cases.py [--cases "case_C*"]` renders each case's held-out heatmap beside the true edit, to `output/held_out_cases/` with a `summary.json`;
   - `scripts/evaluate_fusion.py` compares the learned, visual and fused maps on the held-out heads;
   - `scripts/experiment_context_heads.py` reruns the with/without-context and iPhone-only comparison, with `--render` for three-panel sheets.
@@ -108,7 +131,7 @@ On the 19-pair set, the fused map beat the learned map on the smallest re-shared
 - **iPhone-source localisation is still weaker.** 14 of 28 native pairs start from iPhone photos, and those average 0.82 against 0.99 for Samsung/Pixel-source pairs. Casework will mostly involve iPhone photos.
 - **Only two iPhone models.** The untouched photos come from one iPhone 17 and one iPhone 18 Pro.
 - **The shipped head is not validated on re-shared or re-compressed copies.** It was trained on original-quality files only; retrain with `--reshares` to measure it.
-- **The reference masks are derived from paired differences**, so they include Apple's feathered blend halo.
+- **The reference masks are derived from paired differences**, so they include Apple's feathered blend halo. Since 2026-09-25 they keep every separate edited region (see summary item 10); results measured before that used only the largest region.
 
 ## Independent iPhone test set
 
