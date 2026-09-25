@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from genedittrace.pair import align_original_to_edit, derive_reference_mask
+from pocketfake.pair import align_original_to_edit, derive_reference_mask
 
 
 class PairTests(unittest.TestCase):

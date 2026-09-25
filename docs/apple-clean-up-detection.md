@@ -33,21 +33,21 @@ The goal is localisation: highlight the areas an examiner should inspect in a su
 
 | Order | Evidence | Role | Tool |
 |---|---|---|---|
-| 1 | Paired original (device, iCloud, sender's library) | Exact localisation when obtainable | `genedittrace compare edited original` |
-| 2 | Learned detector map | **Primary blind pixel evidence**: calibrated regions and ranked candidates | `genedittrace analyze <img> --learned` (`learned_overlay.png`) |
+| 1 | Paired original (device, iCloud, sender's library) | Exact localisation when obtainable | `pocketfake compare edited original` |
+| 2 | Learned detector map | **Primary blind pixel evidence**: calibrated regions and ranked candidates | `pocketfake analyze <img> --learned` (`learned_overlay.png`) |
 | 3 | Learned + visual fused map | Secondary: better worst case on small edits and on B001 | same run (`fused_overlay.png`) |
-| 4 | Handcrafted visual profile | Examiner leads (lighting seams, continuity, softness) | `genedittrace analyze <img>` |
-| 5 | Metadata fallback: XMP/IPTC/C2PA declarations, render structure | Corroboration only; strippable and forgeable | `genedittrace provenance <file>`, or `provenance` in `report.json` |
+| 4 | Handcrafted visual profile | Examiner leads (lighting seams, continuity, softness) | `pocketfake analyze <img>` |
+| 5 | Metadata fallback: XMP/IPTC/C2PA declarations, render structure | Corroboration only; strippable and forgeable | `pocketfake provenance <file>`, or `provenance` in `report.json` |
 
 ## Learned detector
 
-- **Features:** DINOv2 ViT-S/14, frozen, at native resolution with no resizing. The image is cut into 518 px tiles, and tokens from blocks 3, 6, 9 and 12 are concatenated (1536 dimensions per 14 px patch). Each patch then gets two context blocks: its features minus the mean of a ring of patches around it (radius 16, inner radius 3 excluded), and its features minus the image mean. That makes 4608 dimensions (`genedittrace/learned/features.py`, `with_context`).
+- **Features:** DINOv2 ViT-S/14, frozen, at native resolution with no resizing. The image is cut into 518 px tiles, and tokens from blocks 3, 6, 9 and 12 are concatenated (1536 dimensions per 14 px patch). Each patch then gets two context blocks: its features minus the mean of a ring of patches around it (radius 16, inner radius 3 excluded), and its features minus the image mean. That makes 4608 dimensions (`pocketfake/learned/features.py`, `with_context`).
 - **Training data** (`scripts/train_patch_head.py`):
   - every `dataset/apple/case_*` pair: up to 800 fill patches and 1600 untouched patches from the edit, plus 800 patches from the original;
   - every `dataset/apple/untouched/*` photo: 1600 negative patches;
   - with `--reshares` only: simulated re-shares of every image, and every real WhatsApp copy in `dataset/apple/whatsapp/` (1600 negative patches each). Copies can keep WhatsApp's own filenames. The script matches each copy to its source photo by content and keeps it in that photo's cross-fitting fold. Copies identical to their source are skipped, because WhatsApp passes small, already-compressed files through unchanged.
 
-  Images are used as stored. The head is a class-balanced L2 logistic regression. The shipped weights are `genedittrace/learned/weights/head.npz` (53 KB), with the full evaluation record in `head.eval.json`. `score_map` recognises a context head by its weight count, so older 1536-dimension heads still load.
+  Images are used as stored. The head is a class-balanced L2 logistic regression. The shipped weights are `pocketfake/learned/weights/head.npz` (53 KB), with the full evaluation record in `head.eval.json`. `score_map` recognises a context head by its weight count, so older 1536-dimension heads still load.
 - **Outputs:** 3×3-smoothed patch probabilities, then:
   - *calibrated regions*: probability above a level that only 0.1% of smoothed patches exceed, pooled over the 21 non-Apple originals (never trained on) and the cross-fitted untouched photos;
   - *ranked candidates*: the top 2% of the image's own map, which always exist, so they say where to look, not whether the image was edited;
@@ -57,7 +57,7 @@ The goal is localisation: highlight the areas an examiner should inspect in a su
   python -m venv .venv
   .venv\Scripts\python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
   .venv\Scripts\python -m pip install -e .[learned]
-  .venv\Scripts\python -m genedittrace analyze dataset\apple\case_A003\edited.jpg -o output\A003 --learned
+  .venv\Scripts\python -m pocketfake analyze dataset\apple\case_A003\edited.jpg -o output\A003 --learned
   ```
   The first run downloads DINOv2 through `torch.hub`, about 90 MB. A CUDA or ROCm GPU is used when PyTorch sees one. On CPU, a 12 MP image takes about 15 s; a context head holds the whole feature grid in memory, about 0.8 GB for a 24 MP photo.
 
@@ -198,7 +198,7 @@ Each signal flips direction on at least one case, because the result is driven b
 
 ## Metadata fallback
 
-`genedittrace/provenance.py` scans raw bytes, so it covers JPEG, HEIC and PNG. It is reported after the pixel evidence and never affects scores or regions.
+`pocketfake/provenance.py` scans raw bytes, so it covers JPEG, HEIC and PNG. It is reported after the pixel evidence and never affects scores or regions.
 
 - Apple Clean Up: XMP `photoshop:Credit` / IPTC `2:110` containing "Apple Photos … Clean Up", and `Iptc4xmpExt:DigitalSourceType = compositeWithTrainedAlgorithmicMedia`. iOS 18.1 wrote "Apple Photos Clean Up"; iOS 27 writes "Apple Photos Generative Edit: Clean Up". Photos keys its badge on DigitalSourceType. Credit and DigitalSourceType can both be removed with exiftool, so a mismatch between them suggests tampering.
 - Google Photos and Samsung Galaxy AI: C2PA manifests (`c2pa.actions`, `digitalSourceType`). The signatures are **not** validated yet.

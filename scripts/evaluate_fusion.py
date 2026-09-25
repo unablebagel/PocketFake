@@ -21,11 +21,11 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from genedittrace.learned.analysis import _pool_to_patches, _rank
-from genedittrace.learned.detector import PatchHead, score_map, smooth_patches
-from genedittrace.learned.features import DinoPatchFeatures, patch_labels
-from genedittrace.patches import Patch, rasterize_patch_scores
-from genedittrace.pipeline import analyze_image
+from pocketfake.learned.analysis import _pool_to_patches, _rank
+from pocketfake.learned.detector import PatchHead, score_map, smooth_patches
+from pocketfake.learned.features import DinoPatchFeatures, patch_labels
+from pocketfake.patches import Patch, rasterize_patch_scores
+from pocketfake.pipeline import analyze_image
 from train_patch_head import APPLE, REPOSITORY, _seed, auroc, load_pair, variants
 
 

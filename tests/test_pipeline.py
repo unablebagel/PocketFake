@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from genedittrace.pipeline import analyze_image
+from pocketfake.pipeline import analyze_image
 
 
 class PipelineTests(unittest.TestCase):

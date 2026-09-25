@@ -56,9 +56,9 @@ from torch.nn import functional as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from genedittrace.learned.analysis import DEFAULT_HEAD, _pool_to_patches, _rank, find_learned_regions
-from genedittrace.learned.detector import PatchHead, score_map, smooth_patches
-from genedittrace.learned.features import DinoPatchFeatures, patch_labels
+from pocketfake.learned.analysis import DEFAULT_HEAD, _pool_to_patches, _rank, find_learned_regions
+from pocketfake.learned.detector import PatchHead, score_map, smooth_patches
+from pocketfake.learned.features import DinoPatchFeatures, patch_labels
 from experiment_context_heads import localisation, render
 from render_held_out_cases import CANDIDATE_RANK, evaluate
 from train_patch_head import (APPLE, REPOSITORY, _load, auroc, camera_native, load_pair, other_originals,
@@ -382,7 +382,7 @@ def main() -> None:
     parser.add_argument("--extras", action="store_true",
                         help="also score each case's original (edit-vs-own-original image AUROC) and the non-Apple "
                              "originals (the learned head's independent region threshold); off by default")
-    parser.add_argument("--ours-eval", type=Path, default=REPOSITORY / "genedittrace" / "learned" / "weights" / "head.eval.json")
+    parser.add_argument("--ours-eval", type=Path, default=REPOSITORY / "pocketfake" / "learned" / "weights" / "head.eval.json")
     parser.add_argument("--ours-summary", type=Path, default=REPOSITORY / "output" / "held_out_cases" / "summary.json")
     parser.add_argument("--loo-heads", type=Path, default=REPOSITORY / "output" / "loo_heads")
     parser.add_argument("--region-threshold", type=float, default=0.5,

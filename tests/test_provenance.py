@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from genedittrace.provenance import scan_provenance
+from pocketfake.provenance import scan_provenance
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 

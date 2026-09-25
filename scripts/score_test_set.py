@@ -25,9 +25,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from genedittrace.learned.analysis import DEFAULT_HEAD, _rank, find_learned_regions
-from genedittrace.learned.detector import PatchHead, image_score, score_map, smooth_patches
-from genedittrace.learned.features import DEFAULT_BACKBONE, DinoPatchFeatures, patch_labels
+from pocketfake.learned.analysis import DEFAULT_HEAD, _rank, find_learned_regions
+from pocketfake.learned.detector import PatchHead, image_score, score_map, smooth_patches
+from pocketfake.learned.features import DEFAULT_BACKBONE, DinoPatchFeatures, patch_labels
 from experiment_context_heads import localisation
 from render_held_out_cases import CANDIDATE_RANK, evaluate, render
 from train_patch_head import APPLE, REPOSITORY, auroc, load_pair

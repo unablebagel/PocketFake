@@ -11,7 +11,7 @@ HAS_TORCH = importlib.util.find_spec("torch") is not None
 @unittest.skipUnless(HAS_TORCH, "learned extra (torch) not installed")
 class PatchHeadTests(unittest.TestCase):
     def test_head_separates_shifted_features_and_round_trips(self):
-        from genedittrace.learned.detector import PatchHead
+        from pocketfake.learned.detector import PatchHead
 
         rng = np.random.default_rng(3)
         negatives = rng.normal(0, 1, (400, 12))
@@ -31,7 +31,7 @@ class PatchHeadTests(unittest.TestCase):
         self.assertEqual(loaded.metadata["note"], "test")
 
     def test_image_score_prefers_compact_region_over_scattered_noise(self):
-        from genedittrace.learned.detector import image_score
+        from pocketfake.learned.detector import image_score
 
         compact = np.full((60, 80), 0.05, dtype=np.float32)
         compact[20:26, 30:38] = 0.9
@@ -40,8 +40,8 @@ class PatchHeadTests(unittest.TestCase):
         self.assertGreater(image_score(compact), image_score(scattered) + 0.3)
 
     def test_regions_are_pixel_boxes_of_connected_patches(self):
-        from genedittrace.learned.analysis import find_learned_regions
-        from genedittrace.learned.features import PATCH
+        from pocketfake.learned.analysis import find_learned_regions
+        from pocketfake.learned.features import PATCH
 
         grid = np.zeros((10, 10), dtype=np.float32)
         grid[2:4, 3:6] = 0.9
@@ -52,7 +52,7 @@ class PatchHeadTests(unittest.TestCase):
         self.assertEqual(regions[0]["patch_count"], 6)
 
     def test_rank_is_uniform_and_order_preserving(self):
-        from genedittrace.learned.analysis import _rank
+        from pocketfake.learned.analysis import _rank
 
         values = np.array([[0.3, 10.0], [-2.0, 0.31]])
         ranks = _rank(values)
@@ -61,7 +61,7 @@ class PatchHeadTests(unittest.TestCase):
         self.assertEqual(float(ranks[1, 0]), 0.0)
 
     def test_patch_labels_ignore_blend_halo(self):
-        from genedittrace.learned.features import PATCH, patch_labels
+        from pocketfake.learned.features import PATCH, patch_labels
 
         alpha = np.zeros((4 * PATCH, 4 * PATCH), dtype=np.float32)
         alpha[:PATCH, :PATCH] = 1.0

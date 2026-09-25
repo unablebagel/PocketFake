@@ -20,10 +20,10 @@ from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from genedittrace.learned.analysis import _rank, _to_pixels, find_learned_regions
-from genedittrace.learned.detector import PatchHead, score_map, smooth_patches
-from genedittrace.learned.features import DEFAULT_BACKBONE, PATCH, DinoPatchFeatures
-from genedittrace.visualization import colorize_heatmap
+from pocketfake.learned.analysis import _rank, _to_pixels, find_learned_regions
+from pocketfake.learned.detector import PatchHead, score_map, smooth_patches
+from pocketfake.learned.features import DEFAULT_BACKBONE, PATCH, DinoPatchFeatures
+from pocketfake.visualization import colorize_heatmap
 from train_patch_head import APPLE, REPOSITORY, load_pair
 
 CANDIDATE_RANK = 0.98
@@ -96,7 +96,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cases", default="case_*", help="glob of case folders under dataset/apple")
     parser.add_argument("--loo-heads", type=Path, default=REPOSITORY / "output" / "loo_heads")
-    parser.add_argument("--eval", type=Path, default=REPOSITORY / "genedittrace" / "learned" / "weights" / "head.eval.json",
+    parser.add_argument("--eval", type=Path, default=REPOSITORY / "pocketfake" / "learned" / "weights" / "head.eval.json",
                         help="evaluation record whose region_threshold marks calibrated regions")
     parser.add_argument("--output", type=Path, default=REPOSITORY / "output" / "held_out_cases")
     args = parser.parse_args()

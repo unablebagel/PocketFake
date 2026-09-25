@@ -11,7 +11,7 @@ Data (all under dataset/apple):
                                  by content and kept in that photo's fold.
 
 Each patch is described by its DINOv2 features plus their difference from the surrounding ring of
-patches and from the whole-image mean (see genedittrace.learned.features.with_context).
+patches and from the whole-image mean (see pocketfake.learned.features.with_context).
 
 Images are used as stored. With --reshares, each large image is also used as a simulated
 messaging-app re-share (long side 1280 px, JPEG quality 75-90), and WhatsApp copies are added.
@@ -41,9 +41,9 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from genedittrace.learned.detector import PatchHead, image_score, score_map, smooth_patches
-from genedittrace.learned.features import DEFAULT_BACKBONE, DinoPatchFeatures, context, feature_grid, patch_labels, with_context
-from genedittrace.pair import align_original_to_edit, derive_reference_mask
+from pocketfake.learned.detector import PatchHead, image_score, score_map, smooth_patches
+from pocketfake.learned.features import DEFAULT_BACKBONE, DinoPatchFeatures, context, feature_grid, patch_labels, with_context
+from pocketfake.pair import align_original_to_edit, derive_reference_mask
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 APPLE = REPOSITORY / "dataset" / "apple"
@@ -248,7 +248,7 @@ def untouched_rows(extractor, cache: Path, path: Path, copy: Path | None,
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cache", type=Path, default=REPOSITORY / "output" / "context_rows")
-    parser.add_argument("--save", type=Path, default=REPOSITORY / "genedittrace" / "learned" / "weights" / "head.npz")
+    parser.add_argument("--save", type=Path, default=REPOSITORY / "pocketfake" / "learned" / "weights" / "head.npz")
     parser.add_argument("--loo-heads", type=Path, default=REPOSITORY / "output" / "loo_heads")
     parser.add_argument("--untouched-folds", type=int, default=4)
     parser.add_argument("--l2", type=float, default=1e-2)
@@ -258,7 +258,7 @@ def main() -> None:
                         help="also train and evaluate on simulated re-shares and WhatsApp copies")
     args = parser.parse_args()
     torch.manual_seed(0)
-    from genedittrace.learned.analysis import find_learned_regions
+    from pocketfake.learned.analysis import find_learned_regions
 
     extractor = DinoPatchFeatures(args.backbone)
     cases = [case for case in sorted(APPLE.glob("case_*"))

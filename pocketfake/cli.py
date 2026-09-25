@@ -1,4 +1,4 @@
-"""Command-line interface for GenEditTrace."""
+"""Command-line interface for PocketFake."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .provenance import scan_provenance
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="genedittrace", description="Explainable localized image-edit forensics")
+    parser = argparse.ArgumentParser(prog="pocketfake", description="Explainable localized image-edit forensics")
     subparsers = parser.add_subparsers(dest="command", required=True)
     analyze = subparsers.add_parser("analyze", help="analyze a JPEG or PNG image")
     analyze.add_argument("image", type=Path)
@@ -35,7 +35,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     analyze.add_argument(
         "--learned-head", type=Path, default=None,
-        help="trained head .npz; defaults to genedittrace/learned/weights/head.npz",
+        help="trained head .npz; defaults to pocketfake/learned/weights/head.npz",
     )
     provenance = subparsers.add_parser(
         "provenance",

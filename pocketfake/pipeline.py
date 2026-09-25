@@ -1,4 +1,4 @@
-"""End-to-end GenEditTrace analysis pipeline."""
+"""End-to-end PocketFake analysis pipeline."""
 
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ def analyze_image(
         )
         output_paths.update(learned_result["outputs"])
     report: dict[str, Any] = {
-        "tool": {"name": "GenEditTrace", "version": "0.1.0"},
+        "tool": {"name": "PocketFake", "version": "0.1.0"},
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "scope_statement": (
             "This analysis localizes statistical inconsistencies compatible with localized synthesis. "

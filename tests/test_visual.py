@@ -2,8 +2,8 @@ import unittest
 
 import numpy as np
 
-from genedittrace.patches import generate_patches
-from genedittrace.visual import visual_features
+from pocketfake.patches import generate_patches
+from pocketfake.visual import visual_features
 
 
 class VisualFeatureTests(unittest.TestCase):

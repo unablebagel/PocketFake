@@ -21,11 +21,11 @@ Run in PowerShell from the repository root:
 ```powershell
 python -m pip install -r requirements.txt
 
-python -m genedittrace analyze dataset\samsung\case_A001\edited.jpg `
+python -m pocketfake analyze dataset\samsung\case_A001\edited.jpg `
   --output output\samsung\case_A001\analysis `
   --profile visual
 
-python -m genedittrace compare `
+python -m pocketfake compare `
   dataset\samsung\case_A001\edited.jpg `
   dataset\samsung\case_A001\original.jpg `
   --report output\samsung\case_A001\analysis\report.json `
@@ -37,7 +37,7 @@ For the learned detector, which is trained on real Apple Clean Up pairs, install
 ```powershell
 python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -e .[learned]
-python -m genedittrace analyze dataset\apple\case_A003\edited.jpg --output output\apple\case_A003\analysis --learned
+python -m pocketfake analyze dataset\apple\case_A003\edited.jpg --output output\apple\case_A003\analysis --learned
 ```
 
 This writes `learned_overlay.png`, the primary pixel evidence, and `fused_overlay.png`, which combines it with the visual profile. Retrain with `python scripts\train_patch_head.py` after adding Apple pairs or photos in `dataset\apple\untouched`.
@@ -45,7 +45,7 @@ This writes `learned_overlay.png`, the primary pixel evidence, and `fused_overla
 Metadata is a fallback only. `provenance` reads Apple Clean Up credits, IPTC digital source types, and C2PA manifests from any container, including HEIC, but these can be stripped or forged:
 
 ```powershell
-python -m genedittrace provenance dataset\apple\case_B001\edited.JPG
+python -m pocketfake provenance dataset\apple\case_B001\edited.JPG
 ```
 
 `analyze` also records this under `provenance` in `report.json`, after the pixel evidence. See [docs/apple-clean-up-detection.md](docs/apple-clean-up-detection.md) for results and the evidence ladder.
@@ -69,7 +69,7 @@ All members should record any inaccuracies, testing difficulties, or tool weakne
 
 ### Compare with existing tools
 
-All members should test their edited images with each tool below and compare the results with GenEditTrace:
+All members should test their edited images with each tool below and compare the results with PocketFake:
 
 - [Hive](https://hivemoderation.com/ai-generated-content-detection)
 - [DeepAI](https://deepai.org/ai-image-detector)

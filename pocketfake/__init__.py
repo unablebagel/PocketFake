@@ -1,4 +1,4 @@
-"""GenEditTrace classical image-forensics toolkit."""
+"""PocketFake classical image-forensics toolkit."""
 
 __version__ = "0.1.0"
 

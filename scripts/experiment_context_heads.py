@@ -33,10 +33,10 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from genedittrace.learned.analysis import _rank, _to_pixels, find_learned_regions
-from genedittrace.learned.detector import smooth_patches
-from genedittrace.learned.features import DinoPatchFeatures, context, feature_grid, patch_labels, with_context
-from genedittrace.visualization import colorize_heatmap
+from pocketfake.learned.analysis import _rank, _to_pixels, find_learned_regions
+from pocketfake.learned.detector import smooth_patches
+from pocketfake.learned.features import DinoPatchFeatures, context, feature_grid, patch_labels, with_context
+from pocketfake.visualization import colorize_heatmap
 from render_held_out_cases import CANDIDATE_RANK, SHEET_SIDE, _outline
 from train_patch_head import APPLE, REPOSITORY, _load, _seed, auroc, load_pair, sample_rows, untouched_photos
 
