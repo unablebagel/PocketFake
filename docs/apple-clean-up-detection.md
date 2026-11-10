@@ -31,6 +31,7 @@ The goal is localisation: highlight the areas an examiner should inspect in a su
 10. **Mask correction: every edited region now counts.** `derive_reference_mask` used to keep only the largest changed region, so in 16 of 43 pairs (8 of the 10 test pairs) further Clean Up edits were dropped: scored as false highlights in evaluation and possibly sampled as untouched patches in training. It now keeps the largest region plus every other region covering at least 0.02% of the frame with a mean difference of at least 25 levels (weaker 12–17-level regions follow shadows and Apple's re-blending). This also fixes `pocketfake compare`. Both backbones were retrained on the corrected labels.
 11. **ViT-B/14 replaces ViT-S/14 as the shipped backbone.** With corrected masks, leave-one-case-out on iPhone-source pairs: mean patch AUROC 0.889 vs 0.823, top candidate on the edit 9 vs 8 of 14, untouched native iPhone photos with a false calibrated region 8 vs 13 of 41. On the test set the two tie on the top candidate (7 of 10), and ViT-B is better on AUROC (0.960 vs 0.941) and on the hard textures (A003 lanterns 0.90, A006 0.92, A010 sky 0.93); ViT-S raises fewer calibrated regions off the edits (8 vs 12). The test set has now been looked at under several configurations, so the next new test pairs should confirm the choice.
 12. **The detector transfers to Samsung Galaxy AI edits.** Although trained only on Apple Clean Up, the shipped head puts its top candidate on the edit in 7 of 8 Samsung Galaxy AI edits (Galaxy Z Flip6, `dataset/samsung`), and its image score separates those edits from their originals (AUROC 0.98). The one miss (A004) is a change to print on a flat cup surface.
+13. **Handcrafted features cannot replace DINOv2 (ablation, 2026-11-10).** With the patch grid, context, row sampling, logistic head and leave-one-case-out protocol held fixed, swapping the DINOv2 features for 38 handcrafted residual statistics at three window sizes lowers iPhone-source mean patch AUROC from 0.889 to 0.779 and doubles the untouched iPhone photos with a false region (16 vs 8 of 41). It fails on the same textures (D001, D002, C008), so it is not a useful second opinion either. See "Handcrafted-feature ablation".
 
 ## Current shipped head
 
@@ -213,6 +214,29 @@ How it was run:
 \*A002 was measured on the committed `edited.jpg` (see "Housekeeping").
 
 Each signal flips direction on at least one case, because the result is driven by scene content, not by the fill's own statistics. Same-table recompression finds nothing even on the native file, because Photos re-renders the whole frame.
+
+## Handcrafted-feature ablation
+
+`scripts/experiment_handcrafted_head.py` tests whether a lightweight, network-free feature set can stand in for DINOv2. Only the features change; everything else matches `scripts/train_patch_head.py`: the same 33 pairs and 49 untouched photos as the shipped ViT-B record, the 14 px patch grid, the ring and image-mean context, the row sampling, the L2 logistic head, and leave-one-case-out scoring. The independent test set is not read. Results are in `output/handcrafted/result.json` (not in git).
+
+- **Features:** 38 statistics per patch, each at 14, 42 and 98 px windows (114 values, 342 with context). They are built from means of pixel-level products: luma residual energy in three bands and their ratios, kurtosis, lag-1 and lag-2 residual autocorrelation, second-derivative energies and their anisotropy, R/G/B residual correlations, chroma residual energy and its covariance with luma, and mean colour and clipping.
+- **Cost:** about 2 s per 12 MP image on the CPU, with no model download (DINOv2 ViT-B: about 15 s and 330 MB).
+
+| Leave-one-case-out, corrected masks | Handcrafted | Shipped DINOv2 ViT-B/14 |
+|---|---|---|
+| **iPhone-source (14):** mean / median patch AUROC | 0.779 / 0.870 | **0.889 / 0.955** |
+| top candidate on the edit / hottest patch inside the edit | 7 / 5 of 14 | **9 / 8 of 14** |
+| **Samsung/Pixel-source (14):** mean / median patch AUROC | 0.955 / 0.994 | **0.991 / 0.999** |
+| top candidate on the edit / hottest patch inside the edit | 11 / 11 of 14 | **12 / 12 of 14** |
+| **Already re-shared (5):** mean patch AUROC | 0.397 | **0.839** |
+| **Untouched native iPhone photos (41) with a false calibrated region** | 16 | **8** |
+| **Image score: edit vs untouched iPhone** | 0.810 | **0.936** |
+
+- **It loses on every group, and on AUROC in each of the 14 iPhone-source cases.**
+- **It is not complementary.** It is weakest where the learned head is weakest: D002 (tiles) 0.13 against 0.47, D001 (escalator) 0.54 against 0.67, C008 (foliage) 0.62 against 0.76.
+- **It gets the easy cases.** Clean Up fills are smoother than their surroundings, and against a Galaxy photo's sharpened output that alone localises most fills (0.955). Against iPhone output the same deficit is too small.
+- **Re-shared copies break it** (below chance): downscaling and recompression remove the residual statistics it depends on.
+- The 38 statistics were chosen in one pass and not tuned, so a better handcrafted set could narrow the gap; a deficit this consistent across groups is unlikely to reverse.
 
 ## What Clean Up does to a native export (B001 pair)
 
