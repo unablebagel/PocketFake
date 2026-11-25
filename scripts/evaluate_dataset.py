@@ -10,8 +10,8 @@ import sys
 import numpy as np
 from PIL import Image, ImageOps, ImageDraw
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from genedittrace.pair import align_original_to_edit, derive_reference_mask, evaluate_report
-from genedittrace.patches import Patch, rasterize_patch_scores
+from pocketfake.pair import align_original_to_edit, derive_reference_mask, evaluate_report
+from pocketfake.patches import Patch, rasterize_patch_scores
 
 
 def control_metrics(report):

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from genedittrace.metadata import extract_metadata
+from pocketfake.metadata import extract_metadata
 
 
 class MetadataTests(unittest.TestCase):

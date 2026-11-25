@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from genedittrace.pipeline import analyze_image
+from pocketfake.pipeline import analyze_image
 
 
 class PipelineTests(unittest.TestCase):
@@ -32,6 +32,8 @@ class PipelineTests(unittest.TestCase):
             ]
             self.assertGreater(float(np.mean(inside)), float(np.median(outside)) + 0.10)
             self.assertTrue((Path(directory) / "out" / "heatmap.png").is_file())
+            self.assertTrue((Path(directory) / "out" / "analyzed_image.png").is_file())
+            self.assertFalse((Path(directory) / "out" / "original.png").exists())
             self.assertTrue((Path(directory) / "out" / "report.json").is_file())
 
 

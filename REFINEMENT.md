@@ -84,8 +84,8 @@ separately in `output/refinement/comparison_contextual.json`.
 Run from this workspace using a Python environment with the declared dependencies:
 
 ```powershell
-python -m genedittrace analyze C:\Users\hojjw\SIT\DF-Team-K9ines\dataset\local\case_A001\edited.png --output output\krea
-python scripts\dataset_audit.py C:\Users\hojjw\SIT\DF-Team-K9ines\dataset --profile balanced --output output\refinement\balanced
+python -m pocketfake analyze C:\Users\hojjw\SIT\DF-Team-K9ines\dataset\local\case_A001\edited.png --output output\krea
+python scripts\dataset_audit.py C:\Users\hojjw\SIT\DF-Team-K9ines\dataset --residual-profile balanced --output output\refinement\balanced
 python scripts\evaluate_dataset.py C:\Users\hojjw\SIT\DF-Team-K9ines\dataset
 python -m unittest discover -s tests -v
 ```

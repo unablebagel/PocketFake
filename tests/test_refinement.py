@@ -4,11 +4,11 @@ import unittest
 import numpy as np
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
-from genedittrace.context import gaussian_float
-from genedittrace.compression import lattice_features
-from genedittrace.noise import compute_noise_residual
-from genedittrace.patches import generate_patches
-from genedittrace.pipeline import analyze_image
+from pocketfake.context import gaussian_float
+from pocketfake.compression import lattice_features
+from pocketfake.noise import compute_noise_residual
+from pocketfake.patches import generate_patches
+from pocketfake.pipeline import analyze_image
 import tempfile
 from pathlib import Path
 
@@ -80,7 +80,7 @@ class RefinementTests(unittest.TestCase):
             exif=Image.Exif()
             exif[274]=6
             image.save(root/'oriented.jpg',quality=87,exif=exif)
-            legacy=analyze_image(root/'oriented.jpg',root/'old',profile='legacy')
+            legacy=analyze_image(root/'oriented.jpg',root/'old',residual_profile='legacy')
             balanced=analyze_image(root/'oriented.jpg',root/'new')
             self.assertEqual(balanced['image']['analysis_resolution'],{'width':128,'height':160})
             self.assertEqual([p['score'] for p in legacy['patches']],

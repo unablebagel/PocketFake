@@ -8,7 +8,7 @@ import hashlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from PIL import Image, ImageDraw, ImageOps
-from genedittrace.pipeline import analyze_image
+from pocketfake.pipeline import analyze_image
 
 
 def overview(root, output):
@@ -52,13 +52,13 @@ def main():
         destination = args.output / case.relative_to(args.dataset)
         if args.resume and (destination / 'report.json').exists():
             previous = json.loads((destination / 'report.json').read_text(encoding='utf-8'))
-            if (previous.get('configuration', {}).get('profile') == args.profile and
+            if (previous.get('configuration', {}).get('residual_profile') == args.profile and
                 previous.get('image', {}).get('sha256') == hashlib.sha256(paths[0].read_bytes()).hexdigest()):
                 print(f'Skipping completed {case.relative_to(args.dataset)}', flush=True)
                 continue
         start = time.monotonic()
         try:
-            report = analyze_image(paths[0], destination, profile=args.profile)
+            report = analyze_image(paths[0], destination, residual_profile=args.profile)
             item = {'case': str(case.relative_to(args.dataset)), 'input': str(paths[0]),
                     'report': str(destination / 'report.json'),
                     'control': paths[0].stem == 'original',

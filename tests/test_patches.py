@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from genedittrace.patches import generate_patches, rasterize_patch_scores
+from pocketfake.patches import generate_patches, rasterize_patch_scores
 
 
 class PatchTests(unittest.TestCase):

@@ -21,17 +21,38 @@ Run in PowerShell from the repository root:
 ```powershell
 python -m pip install -r requirements.txt
 
-python -m genedittrace analyze dataset\samsung\case_A001\edited.jpg `
-  --output output\samsung\case_A001\analysis
+python -m pocketfake analyze dataset\samsung\case_A001\edited.jpg `
+  --output output\samsung\case_A001\analysis `
+  --profile visual
 
-python -m genedittrace compare `
+python -m pocketfake compare `
   dataset\samsung\case_A001\edited.jpg `
   dataset\samsung\case_A001\original.jpg `
   --report output\samsung\case_A001\analysis\report.json `
   --output output\samsung\case_A001\comparison
 ```
 
+For the learned detector, which is trained on real Apple Clean Up pairs, install the optional `learned` extra and add `--learned`:
+
+```powershell
+python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -e .[learned]
+python -m pocketfake analyze dataset\apple\case_A003\edited.jpg --output output\apple\case_A003\analysis --learned
+```
+
+This writes `learned_overlay.png`, the primary pixel evidence, and `fused_overlay.png`, which combines it with the visual profile. Retrain with `python scripts\train_patch_head.py` after adding Apple pairs or photos in `dataset\apple\untouched`.
+
+Metadata is a fallback only. `provenance` reads Apple Clean Up credits, IPTC digital source types, and C2PA manifests from any container, including HEIC, but these can be stripped or forged:
+
+```powershell
+python -m pocketfake provenance dataset\apple\case_B001\edited.JPG
+```
+
+`analyze` also records this under `provenance` in `report.json`, after the pixel evidence. See [docs/apple-clean-up-detection.md](docs/apple-clean-up-detection.md) for results and the evidence ladder.
+
 Replace the source, case, and filename as needed. For `case_A003`, analyze `original.jpg` and skip comparison.
+
+The default `visual` profile prioritizes pixel-level fill-boundary evidence. It produces separate heatmaps for duplicated texture, pattern continuity, lighting seams, localized softness, shadow residuals, and reflection residuals. These are examiner leads rather than proof of editing. Use `--profile statistical` to preserve the legacy noise, texture, frequency, and JPEG fusion as the primary heatmap.
 
 ## Things to do
 
@@ -48,7 +69,7 @@ All members should record any inaccuracies, testing difficulties, or tool weakne
 
 ### Compare with existing tools
 
-All members should test their edited images with each tool below and compare the results with GenEditTrace:
+All members should test their edited images with each tool below and compare the results with PocketFake:
 
 - [Hive](https://hivemoderation.com/ai-generated-content-detection)
 - [DeepAI](https://deepai.org/ai-image-detector)
@@ -63,14 +84,14 @@ Record the tool, test date, verdict/score, and any inaccuracies or testing diffi
 
 The default `balanced` profile checks PNG files for locally broken JPEG DCT
 coefficient consistency, including JPEG history retained after conversion to PNG.
-It preserves the previous JPEG scoring branch. Use `--profile legacy` to reproduce
-the old detector or `--profile contextual` for experimental content-matched noise
+It preserves the previous JPEG scoring branch. Use `--residual-profile legacy` to reproduce
+the old detector or `--residual-profile contextual` for experimental content-matched noise
 analysis. Scores remain anomaly strengths, not probabilities of AI editing.
 
 ```powershell
-python -m genedittrace analyze dataset/local/case_A001/edited.png --output output/krea
-python scripts/dataset_audit.py dataset --profile legacy --output output/refinement/baseline
-python scripts/dataset_audit.py dataset --profile balanced --output output/refinement/balanced
+python -m pocketfake analyze dataset/local/case_A001/edited.png --output output/krea
+python scripts/dataset_audit.py dataset --residual-profile legacy --output output/refinement/baseline
+python scripts/dataset_audit.py dataset --residual-profile balanced --output output/refinement/balanced
 python scripts/evaluate_dataset.py dataset
 python -m unittest discover -s tests -v
 ```

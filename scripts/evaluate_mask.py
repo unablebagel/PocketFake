@@ -1,4 +1,4 @@
-"""Evaluate a GenEditTrace JSON report against a binary ground-truth mask."""
+"""Evaluate a PocketFake JSON report against a binary ground-truth mask."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from genedittrace.patches import Patch, rasterize_patch_scores
+from pocketfake.patches import Patch, rasterize_patch_scores
 
 
 def _average_ranks(values: np.ndarray) -> np.ndarray:
