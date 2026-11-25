@@ -18,6 +18,9 @@ learned = [
   "torch>=2.5",
   "torchvision>=0.20",
 ]
+app = [
+  "streamlit>=1.50",
+]
 
 [project.scripts]
 pocketfake = "pocketfake.cli:main"
