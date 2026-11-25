@@ -65,6 +65,8 @@ A local web page that runs the learned detector on one photo: pick a JPEG or PNG
 
 Each analysis saves the upload's exact bytes and writes its outputs to a new temporary folder. Run it locally only: case photos are evidence, so do not deploy the app to a public server.
 
+See the [user guide](docs/user-guide.md) for setup, how to read the results, the command line and troubleshooting.
+
 ## Things to do
 
 - [ ] @1wannad13: populate `dataset/local/` with original/edited image pairs.
