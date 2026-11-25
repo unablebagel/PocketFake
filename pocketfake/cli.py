@@ -17,6 +17,8 @@ def _parser() -> argparse.ArgumentParser:
     analyze = subparsers.add_parser("analyze", help="analyze a JPEG or PNG image")
     analyze.add_argument("image", type=Path)
     analyze.add_argument("--output", "-o", type=Path, default=Path("output"))
+    analyze.add_argument('--residual-profile', choices=('balanced', 'legacy', 'contextual'), default='balanced',
+                         help='balanced uses supported compression history; contextual enables experimental residual fusion; legacy reproduces v0.1')
     analyze.add_argument(
         "--patch-size", type=int, default=None,
         help="patch width in pixels; default scales automatically with image resolution",
@@ -65,12 +67,14 @@ def _print_provenance(provenance: dict) -> None:
 
 def _print_report(report: dict) -> None:
     image = report["image"]
-    resolution = image["resolution"]
+    resolution = image.get('analysis_resolution', image["resolution"])
     print(f"Image: {image['filename']}")
     print(f"Resolution: {resolution['width']} x {resolution['height']}")
     jpeg = image.get("jpeg")
     quality = jpeg.get("quality_estimate") if jpeg else None
     print(f"JPEG quality estimate: {quality if quality is not None else 'not applicable'}")
+    for evidence in report.get('provenance_evidence', []):
+        print(f"Metadata evidence: {evidence['description']}")
     learned = report.get("learned")
     if learned:
         print("\nPrimary pixel evidence: learned detector")
@@ -111,6 +115,7 @@ def main(argv: list[str] | None = None) -> None:
             report = analyze_image(
                 args.image, args.output, args.patch_size, args.stride, args.profile,
                 learned=args.learned, learned_head=args.learned_head,
+                residual_profile=args.residual_profile,
             )
             _print_report(report)
         elif args.command == "provenance":

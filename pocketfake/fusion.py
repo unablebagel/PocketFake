@@ -245,6 +245,13 @@ def _evidence_for(indices: list[int], records: list[dict[str, Any]], is_jpeg: bo
         else:
             description = "weaker 8 by 8 compression boundaries" if z < 0 else "stronger 8 by 8 compression boundaries"
         evidence.append({"signal": "jpeg", "description": description, "strength": round(average_signal["jpeg"], 4)})
+    extra_active = set().union(*(set(records[i].get('extra_fusion_signals', [])) for i in indices))
+    if 'context' in extra_active and average_signal.get('context', 0) >= .30:
+        evidence.append({'signal': 'context', 'description': 'noise amplitude and correlation differ from patches with similar brightness and structure',
+                         'strength': round(average_signal['context'], 4)})
+    if 'compression_history' in extra_active and average_signal.get('compression_history', 0) >= .30:
+        evidence.append({'signal': 'compression_history', 'description': 'local DCT coefficients break the dominant JPEG quantization pattern',
+                         'strength': round(average_signal['compression_history'], 4)})
     if not evidence:
         candidates = ["noise", "texture", "visual", "frequency"]
         if is_jpeg:

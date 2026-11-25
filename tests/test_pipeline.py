@@ -19,8 +19,8 @@ class PipelineTests(unittest.TestCase):
             path = Path(directory) / "edit.png"
             Image.fromarray(np.uint8(np.clip(image * 255, 0, 255))).save(path)
             report = analyze_image(path, Path(directory) / "out")
-            self.assertEqual(report["configuration"]["patch_size"], 48)
-            self.assertEqual(report["configuration"]["stride"], 24)
+            self.assertEqual(report["configuration"]["patch_size"], 32)
+            self.assertEqual(report["configuration"]["stride"], 16)
             patch_records = report["patches"]
             inside = [
                 item["score"] for item in patch_records

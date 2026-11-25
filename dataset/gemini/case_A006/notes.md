@@ -1,9 +1,9 @@
 # Case A0XX Notes
 
 ## Edit Details
-- **Description:** [Briefly state what was erased/inpainted, where, and how many items/clusters]
-- **Tool:** [e.g., Google Photos Magic Eraser / Samsung Object Eraser / Adobe Firefly]
-- **Image Fraction Edited:** [X.XXX]%
+- **Description:** Erased the item/sword that the statue was holding in the middle of the picture.
+- **Tool:** Google Photos Magic Eraser 
+- **Image Fraction Edited:** [0.039]%
 
 ## GenEditTrace Metrics
 - **Resolution:** 2252 x 4000
@@ -15,17 +15,17 @@
 - **Recall:** 1.0
 
 ## Visual & Overlay Observations
-- **True Positive (Boxed):** [List region box numbers that correctly overlapped the edit, e.g., Region X directly overlaps...]
-- **False Negative (Unboxed / Missed Edit):** [List any erased objects or parts of edits that received no bounding box, and describe their appearance on heatmap.png]
-- **False Positive (False Alarm):** [List region box numbers triggered on unedited areas, and state the surface/cause (sky, wall, smooth gradient, JPEG compression blocks)]
-- **True Negative (Correctly Ignored):** [Describe prominent untouched background regions that remained completely unflagged (water, foreground rocks, buildings)]
-- **Heatmap Activation (Borderline):** [Note whether missed/unboxed edits showed any activation/color contrast on heatmap.png]
-- **Forensic Takeaway:** [1-2 sentences summarizing model strengths on this texture vs. failure modes/blind spots]
+- **True Positive (Boxed):** Region 1 model placed no candidate bounding boxes over the localized inpainting area on the raised sword/arm of the winged statue.
+- **False Negative (Unboxed / Missed Edit):** The entire ground-truth edit (the erased sword/torch held by the angel statue atop the rock monument) was omitted from detection. As seen in `paired_difference.png`, the edit is a discrete, localized removal against the open sky, but it failed to trigger an alert box in `overlay.png`.
+- **False Positive (False Alarm):** Proposed candidate bounding boxes triggered across unaltered regions, predominantly on high-frequency geometric contours, natural rock textures, and lighting gradient transitions across the statue column and sky.
+- **True Negative (Correctly Ignored):** Broad sections of the uniform blue sky and lower rock plinth remained unflagged.
+- **Heatmap Activation (Borderline):** Anomaly response over the erased sword tip blended into ambient background noise, falling below the box proposal threshold.
+- **Forensic Takeaway:** Spatial localization failure on high-altitude, low-pixel-footprint edits. While the edit was isolated against an open sky, the detector failed to segment the slender removed object, instead distributing false-alarm boxes across high-contrast edges and rocky texture boundaries.
 
 ## External Benchmark Results
-- **Hive:** [Score]% AI-Generated / [Score]% Deepfake — **Missed edit** (Global pooling diluted localized inpainting).
-- **DeepAI:** [Score]% AI Likelihood (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (Whole-frame classifier failed to flag localized inpainting).
-- **ZeroGPT:** [Score]% AI Likelihood (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (Whole-frame model failed to detect localized generative replacement).
-- **Illuminarty:** [Score]% AI Probability — **Missed edit** (Inpainting footprint did not register as fully synthetic generation).
-- **TruthScan:** [Score]% AI Probability (Confidence: [High/Low], Classification: [REAL/AI]) — **Missed edit** (False negative on localized object removal).
-- **Scanly:** [Score]% Authenticity Score ("[Likely Authentic / etc.]") — **Missed edit** (Passed EXIF, noise uniformity, and ELA checks; only flagged [specific finding or minor timestamp warning]).
+- **Hive:** [0% AI-Generated Image](https://hivedetect.ai/) / 0% Deepfake — **Missed edit** (Global pooling diluted the minute inpainting footprint across the unaltered frame).
+- **DeepAI:** [3% AI Likelihood](https://deepai.org/) (High Confidence, Classification: "Real") — **Missed edit** (Full-frame model failed to detect localized object removal).
+- **ZeroGPT:** [3% AI Likelihood](https://www.zerogpt.com/ai-image-detector) (Low Confidence, Classification: "Real" / 97% Real) — **Missed edit** (Whole-frame classifier completely overlooked the erased sword/arm).
+- **Illuminarty:** [8.6% AI Probability](https://app.illuminarty.ai/#/) (Version 1.4) — **Missed edit** (Inpainting footprint did not register as synthetic generation).
+- **TruthScan:** [3% AI Probability](https://truthscan.com/) (High Confidence, Classification: "Real") — **Missed edit** (High-confidence false negative; explicitly cited "natural lighting characteristics," "authentic depth of field," and "organic shadow falloff" around the statue and rock formation).
+- **Scanly:** [75% Authenticity Score ("Possibly Modified")](https://scanly.co/) — **Missed edit** (Passed ELA [CV: 0.32], noise uniformity, and editing software checks; lower score was driven solely by missing EXIF tags and timestamps).

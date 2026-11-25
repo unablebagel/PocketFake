@@ -5,11 +5,14 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+import json
 
 import numpy as np
 from PIL import Image, ImageOps
 
 from .frequency import frequency_features
+from .context import extract_context, score_context
+from .compression import lattice_features
 from .fusion import find_regions, fuse_features
 from .jpeg import jpeg_features
 from .metadata import extract_metadata
@@ -41,6 +44,23 @@ def _summary(records: list[dict[str, Any]], key: str) -> dict[str, float]:
     }
 
 
+def _workflow_evidence(metadata: dict[str, Any]) -> list[dict[str, str]]:
+    if metadata['format'] != 'PNG':
+        return []
+    for key in ('prompt', 'workflow'):
+        try:
+            value = json.loads(metadata['container_info'].get(key, 'null'))
+        except (ValueError, TypeError):
+            continue
+        if isinstance(value, dict) and (
+            isinstance(value.get('nodes'), list) or
+            any(isinstance(node, dict) and 'class_type' in node for node in value.values())
+        ):
+            return [{'type': 'embedded_generation_workflow',
+                     'description': 'PNG text contains a generation workflow. Metadata can be changed and does not locate edited pixels.'}]
+    return []
+
+
 def analyze_image(
     image_path: str | Path,
     output_dir: str | Path = "output",
@@ -49,7 +69,10 @@ def analyze_image(
     profile: str = "visual",
     learned: bool = False,
     learned_head: str | Path | None = None,
+    residual_profile: str = 'balanced',
 ) -> dict[str, Any]:
+    if residual_profile not in ('balanced', 'legacy', 'contextual'):
+        raise ValueError('residual_profile must be balanced, legacy or contextual')
     image_path = Path(image_path)
     if not image_path.is_file():
         raise FileNotFoundError(f"Image not found: {image_path}")
@@ -58,16 +81,21 @@ def analyze_image(
         image = ImageOps.exif_transpose(source).convert("RGB")
     rgb = np.asarray(image, dtype=np.float32) / 255.0
     gray = luminance(rgb)
+    metadata['analysis_resolution'] = {'width': image.width, 'height': image.height}
     if patch_size is None:
         scaled = int(round((min(image.width, image.height) / 32.0) / 8.0) * 8)
-        patch_size = max(48, min(160, scaled))
+        minimum = 32 if residual_profile == 'contextual' or (residual_profile == 'balanced' and metadata['format'] == 'PNG') else 48
+        patch_size = max(minimum, min(160, scaled))
     if stride is None:
         stride = max(1, patch_size // 2)
     actual_patch_size = min(patch_size, image.width, image.height)
     actual_stride = min(stride, actual_patch_size)
     patches = generate_patches(image.width, image.height, actual_patch_size, actual_stride)
-    residual = compute_noise_residual(rgb)
-    noise = noise_features(residual, gray, patches)
+    residual = compute_noise_residual(rgb, legacy=residual_profile == 'legacy')
+    # Preserve the existing v0.1 scoring branch. The float residual and its
+    # measurements remain separate from that branch for reproducibility.
+    scoring_residual = compute_noise_residual(rgb, legacy=True) if residual_profile == 'balanced' else residual
+    noise = noise_features(scoring_residual, gray, patches)
     texture = texture_features(rgb, gray, patches)
     visual = visual_features(rgb, gray, patches)
     frequency = frequency_features(gray, patches)
@@ -77,6 +105,43 @@ def analyze_image(
     records, score_arrays = fuse_features(
         patches, features, is_jpeg, actual_stride, profile=profile
     )
+    compression_info = None
+    if residual_profile == 'contextual' or (residual_profile == 'balanced' and metadata['format'] == 'PNG'):
+        if residual_profile == 'contextual':
+            contextual = extract_context(gray, patches)
+            context_scores, deviations, peer_counts, names = score_context(contextual, patches)
+        lattice, compression_info = lattice_features(rgb, patches)
+        errors = np.array([f['dct_lattice_error'] for f in lattice])
+        support = np.array([f['dct_lattice_support'] for f in lattice])
+        base_error = compression_info['global_lattice_error']
+        compression_scores = np.zeros(len(patches))
+        if compression_info['lattice_detected']:
+            compression_scores = np.clip((errors - base_error - .035) / max(.06, .25 - base_error - .035), 0, 1)
+            compression_scores *= np.clip(support / 64, 0, 1)
+        if residual_profile == 'contextual':
+            score_arrays['context'] = context_scores
+        score_arrays['compression_history'] = compression_scores
+        if residual_profile == 'contextual':
+            score_arrays['fused'] = np.maximum.reduce([
+                score_arrays['fused'], context_scores, .95 * compression_scores,
+            ])
+        elif metadata['format'] == 'PNG' and compression_info['lattice_detected'] and base_error < .12:
+            # A strong retained lattice in a lossless container provides a more
+            # specific reference than content-driven texture anomalies.
+            score_arrays['fused'] = .85 * compression_scores + .15 * score_arrays['fused']
+        for i, record in enumerate(records):
+            record['score'] = round(float(score_arrays['fused'][i]), 6)
+            record['signal_scores']['compression_history'] = round(float(compression_scores[i]), 6)
+            record['measurements'].update(lattice[i])
+            if residual_profile == 'contextual':
+                record['signal_scores']['context'] = round(float(context_scores[i]), 6)
+                record['measurements'].update(contextual[i])
+                record['context_peer_count'] = int(peer_counts[i])
+                record['context_deviations'] = dict(zip(names, deviations[i].tolist()))
+            record['extra_fusion_signals'] = (
+                ['context', 'compression_history'] if residual_profile == 'contextual' else
+                ['compression_history'] if metadata['format'] == 'PNG' and compression_info['lattice_detected'] and base_error < .12 else []
+            )
     regions = find_regions(
         patches, records, is_jpeg, actual_stride, profile=profile
     )
@@ -97,7 +162,7 @@ def analyze_image(
         )
         output_paths.update(learned_result["outputs"])
     report: dict[str, Any] = {
-        "tool": {"name": "PocketFake", "version": "0.1.0"},
+        "tool": {"name": "PocketFake", "version": "0.2.0"},
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "scope_statement": (
             "This analysis localizes statistical inconsistencies compatible with localized synthesis. "
@@ -114,6 +179,9 @@ def analyze_image(
             ),
             "decision_floor": 0.10 if profile == "visual" else 0.50,
             "decision_quantile": 0.85 if profile == "visual" else 0.90,
+            "residual_profile": residual_profile,
+            "context_used_in_fusion": residual_profile == 'contextual',
+            "legacy_noise_branch": residual_profile != 'contextual',
             "patch_size": actual_patch_size,
             "stride": actual_stride,
             "patch_count": len(patches),
@@ -122,6 +190,8 @@ def analyze_image(
                 "FFT frequency", "JPEG block artifacts",
             ],
         },
+        "compression_history": compression_info,
+        "provenance_evidence": _workflow_evidence(metadata),
         "measurement_summary": {
             key: _summary(records, key)
             for key in [
