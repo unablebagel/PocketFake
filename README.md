@@ -54,6 +54,17 @@ Replace the source, case, and filename as needed. For `case_A003`, analyze `orig
 
 The default `visual` profile prioritizes pixel-level fill-boundary evidence. It produces separate heatmaps for duplicated texture, pattern continuity, lighting seams, localized softness, shadow residuals, and reflection residuals. These are examiner leads rather than proof of editing. Use `--profile statistical` to preserve the legacy noise, texture, frequency, and JPEG fusion as the primary heatmap.
 
+## Dashboard
+
+A local web page that runs the learned detector on one photo: pick a JPEG or PNG, click **Analyze**, and see the heatmaps, image score, candidate regions and metadata verdict. It calls the same `analyze_image` function as the command line. Install the `app` extra beside `learned`, then start it:
+
+```powershell
+.venv\Scripts\python -m pip install -e .[learned,app]
+.venv\Scripts\python -m streamlit run pocketfake\app.py
+```
+
+Each analysis saves the upload's exact bytes and writes its outputs to a new temporary folder. Run it locally only: case photos are evidence, so do not deploy the app to a public server.
+
 ## Things to do
 
 - [ ] @1wannad13: populate `dataset/local/` with original/edited image pairs.
