@@ -63,32 +63,32 @@ A browser tab opens at <http://localhost:8501>. If it doesn't, open that address
 1. Under **Photo**, click **Browse files** and choose one JPEG or PNG. Upper-case extensions such as `.JPG` work.
 2. Click **Analyze**. A spinner shows for about 15 seconds while the model loads and runs.
 3. Read the results (see section 3).
-4. To analyze another photo, remove the current file with ✕, choose the next one and click **Analyze** again. Results from the previous photo are cleared when you change the photo.
+4. To look closely at the photo or a heatmap, click **Zoom photo** or the **Zoom ... heatmap** button under it. A larger viewer opens: scroll to zoom in and out (up to 800%), drag to move around, and double-click or press **Fit** to see the whole image again. Close it with ✕ or `Esc`.
+5. To analyze another photo, remove the current file with ✕, choose the next one and click **Analyze** again. Results from the previous photo are cleared when you change the photo.
 
 To stop the dashboard, press `Ctrl+C` in the terminal it was started from.
 
 What the dashboard does with your photo:
 
 - It saves the photo's exact bytes, under its original name, to a new temporary folder (`%TEMP%\pocketfake_...`) for each analysis, and writes the heatmaps and `report.json` beside it. It never re-saves the photo, because re-encoding would destroy the JPEG traces and metadata the analysis reads.
-- Each run uses about 120 MB, and the folders are not deleted automatically. Clear them now and then (see section 6).
+- Each run needs about 100–200 MB of free space while it works. When the analysis finishes (or fails), the dashboard keeps the photo, the three heatmaps and `report.json` in memory and deletes the folder, so nothing is left in Temp. Use **Download report.json** if you need to keep the report.
 - It runs only on your computer. **Do not click Streamlit's "Deploy" button.** Case photos are evidence and must not go to a public server.
 
 ## 3. Reading the results
 
-The page shows these, top to bottom:
+The top row shows the photo, the heatmap tabs and a summary side by side, so you can take in the result at a glance. Each heatmap tab starts with a one-line explanation of what it shows. The tables are below that row.
 
 | Part | What it means |
 |---|---|
 | **Warning line** | A reminder that results are leads for an examiner, not proof. |
-| **Uploaded photo** | Your photo as uploaded. |
+| **Uploaded photo** | Your photo as uploaded. **Zoom photo** opens it in the zoom viewer. |
 | **Learned** tab | `learned_overlay.png`, the main heatmap from the learned detector. Red is more suspicious. Boxes are labelled `L1`, `L2`... for calibrated regions, or `C1`, `C2`... for ranked candidates when no region passed the threshold. |
 | **Fused** tab | `fused_overlay.png`, the learned map averaged with the handcrafted visual map. Sometimes better on very small edits. |
 | **Handcrafted** tab | `overlay.png`, the older handcrafted signals (seams, softness, texture). Weaker evidence: use it as extra leads only. |
+| **Metadata verdict** | Under the image score: what the file's metadata declares about editing (see section 4). |
 | **Image score** | 0 to 1. How strongly the most suspicious small area of the photo looks like a generative fill. See below. |
 | **Calibrated regions** | Areas whose probability passed the detector's calibrated threshold (shown in the heading). Each has a bounding box, a peak score and a patch count. Often empty. |
 | **Ranked candidates** | The top 2% of this photo's patches, grouped into areas. **These appear on every photo, edited or not.** They tell you where to look, not whether the photo was edited. |
-| **Metadata verdict** | What the file's metadata declares about editing (see section 4). |
-| **Detector limitations** | Click to expand. What the detector was trained on and where it is known to fail. |
 | **Download report.json** | The full report, with the same data as the command line's `report.json`. |
 
 A bounding box is `[left, top, right, bottom]` in pixels, measured from the top-left corner of the photo.
@@ -110,7 +110,7 @@ Example results from the dataset:
 
 ### Known weak spots
 
-From `docs/apple-clean-up-detection.md` and the detector's own limitations:
+From `docs/apple-clean-up-detection.md` and the `limitations` field in `report.json`:
 
 - About 1 in 5 untouched native iPhone photos still raises a calibrated region, so a region alone is not enough.
 - Localisation is weaker on iPhone-source photos, and on edits inside busy foliage, fine repeated structure (tiles, escalators, lanterns), asphalt or plain sky.
@@ -169,7 +169,7 @@ This aligns the pair and derives a reference mask of what changed (`paired_refer
 | `No module named pocketfake`, or `python -m pocketfake` fails after updating | The package was renamed from `genedittrace`. Reinstall with `.venv\Scripts\python -m pip install -e .[learned,app]`. |
 | `xFormers is not available` warnings | Harmless. xFormers is an optional GPU speed-up, and PocketFake runs on CPU. |
 | `ArrayMemoryError: Unable to allocate ...` | Not enough free RAM for this photo (for example `apple\untouched\IMG_0030.JPG`). Close other programs and try again. If it still fails, report it to the project owner: don't change the detector code. |
-| `No space left on device` | The drive is full. Free space, and clear old dashboard runs with `Remove-Item "$env:TEMP\pocketfake_*" -Recurse -Force`. |
+| `No space left on device` | The drive is full. Free some space: each analysis needs 100–200 MB while it runs. Folders left by older versions of the dashboard can be cleared with `Remove-Item "$env:TEMP\pocketfake_*" -Recurse -Force`. |
 | Dashboard shows "Analysis failed: ..." | The message gives the reason. The same photo on the command line usually prints more detail. |
 | The page doesn't open | Open <http://localhost:8501> yourself. If that port is busy, Streamlit prints a different address in the terminal. |
 
