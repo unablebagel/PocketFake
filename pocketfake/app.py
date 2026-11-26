@@ -6,6 +6,7 @@ Runs locally only. Case photos are evidence; do not deploy this to a public serv
 
 from __future__ import annotations
 
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -19,6 +20,7 @@ VERDICTS = {
     "undeclared_post_capture_render": "The file was rendered after capture, with no edit declaration",
     "no_provenance_markers": "No edit declaration found (this does not mean the photo is unedited)",
 }
+OVERLAYS = {"Learned": "learned_overlay", "Fused": "fused_overlay", "Handcrafted": "overlay"}
 
 st.set_page_config(page_title="PocketFake", layout="wide")
 st.title("PocketFake")
@@ -37,16 +39,27 @@ if st.session_state.get("result", {}).get("key") != upload_key:
 if st.button("Analyze", type="primary"):
     # New folder per run, and the upload's exact bytes: re-encoding would destroy the
     # JPEG traces and metadata the analysis reads.
+    folder = Path(tempfile.mkdtemp(prefix="pocketfake_"))
     try:
-        folder = Path(tempfile.mkdtemp(prefix="pocketfake_"))
         image_path = folder / Path(uploaded.name).name
         image_path.write_bytes(uploaded.getvalue())
         with st.spinner("Analyzing (about 15 s)..."):
             report = analyze_image(image_path, folder / "output", learned=True)
-        st.session_state["result"] = {"key": upload_key, "image": str(image_path), "report": report}
+        outputs = report["outputs"]
+        # Keep only what the page shows, in memory, so the folder can be deleted below.
+        st.session_state["result"] = {
+            "key": upload_key,
+            "report": report,
+            "image": image_path.read_bytes(),
+            "overlays": {key: Path(outputs[key]).read_bytes() for key in OVERLAYS.values() if outputs.get(key)},
+            "report_json": Path(outputs["report"]).read_bytes(),
+        }
     except Exception as error:  # show any failure (e.g. PyTorch missing) instead of crashing
         st.session_state.pop("result", None)
         st.error(f"Analysis failed: {type(error).__name__}: {error}")
+    finally:
+        # Each run writes 100-200 MB of heatmaps; leave none of it (or the photo) in Temp.
+        shutil.rmtree(folder, ignore_errors=True)
 
 result = st.session_state.get("result")
 if result is None:
@@ -54,14 +67,13 @@ if result is None:
 
 report = result["report"]
 learned = report["learned"]
-outputs = report["outputs"]
 
 left, right = st.columns(2)
 left.image(result["image"], caption="Uploaded photo", width="stretch")
-heatmaps = right.tabs(["Learned", "Fused", "Handcrafted"])
-for tab, key in zip(heatmaps, ["learned_overlay", "fused_overlay", "overlay"]):
-    if outputs.get(key):
-        tab.image(outputs[key], caption=key, width="stretch")
+heatmaps = right.tabs(list(OVERLAYS))
+for tab, key in zip(heatmaps, OVERLAYS.values()):
+    if key in result["overlays"]:
+        tab.image(result["overlays"][key], caption=key, width="stretch")
     else:
         tab.info("Not produced for this photo.")
 
@@ -89,5 +101,5 @@ st.caption("Metadata is corroboration only: it can be stripped or forged.")
 with st.expander("Detector limitations"):
     st.write(learned["limitations"])
 
-st.download_button("Download report.json", Path(outputs["report"]).read_bytes(),
+st.download_button("Download report.json", result["report_json"],
                    file_name="report.json", mime="application/json")
