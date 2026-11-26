@@ -71,7 +71,7 @@ To stop the dashboard, press `Ctrl+C` in the terminal it was started from.
 What the dashboard does with your photo:
 
 - It saves the photo's exact bytes, under its original name, to a new temporary folder (`%TEMP%\pocketfake_...`) for each analysis, and writes the heatmaps and `report.json` beside it. It never re-saves the photo, because re-encoding would destroy the JPEG traces and metadata the analysis reads.
-- Each run uses about 120 MB, and the folders are not deleted automatically. Clear them now and then (see section 6).
+- Each run needs about 100–200 MB of free space while it works. When the analysis finishes (or fails), the dashboard keeps the photo, the three heatmaps and `report.json` in memory and deletes the folder, so nothing is left in Temp. Use **Download report.json** if you need to keep the report.
 - It runs only on your computer. **Do not click Streamlit's "Deploy" button.** Case photos are evidence and must not go to a public server.
 
 ## 3. Reading the results
@@ -169,7 +169,7 @@ This aligns the pair and derives a reference mask of what changed (`paired_refer
 | `No module named pocketfake`, or `python -m pocketfake` fails after updating | The package was renamed from `genedittrace`. Reinstall with `.venv\Scripts\python -m pip install -e .[learned,app]`. |
 | `xFormers is not available` warnings | Harmless. xFormers is an optional GPU speed-up, and PocketFake runs on CPU. |
 | `ArrayMemoryError: Unable to allocate ...` | Not enough free RAM for this photo (for example `apple\untouched\IMG_0030.JPG`). Close other programs and try again. If it still fails, report it to the project owner: don't change the detector code. |
-| `No space left on device` | The drive is full. Free space, and clear old dashboard runs with `Remove-Item "$env:TEMP\pocketfake_*" -Recurse -Force`. |
+| `No space left on device` | The drive is full. Free some space: each analysis needs 100–200 MB while it runs. Folders left by older versions of the dashboard can be cleared with `Remove-Item "$env:TEMP\pocketfake_*" -Recurse -Force`. |
 | Dashboard shows "Analysis failed: ..." | The message gives the reason. The same photo on the command line usually prints more detail. |
 | The page doesn't open | Open <http://localhost:8501> yourself. If that port is busy, Streamlit prints a different address in the terminal. |
 
