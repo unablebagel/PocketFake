@@ -26,7 +26,7 @@ VERDICTS = {
 }
 
 # Fixed display width in pixels, so a full photo and its heatmap fit on screen at a glance.
-IMAGE_WIDTH = 360
+IMAGE_WIDTH = 380
 
 HEATMAPS = [
     ("Learned", "learned_overlay",
@@ -172,40 +172,52 @@ if result is None:
 report = result["report"]
 learned = report["learned"]
 
-photo_column, heatmap_column, summary_column = st.columns(3)
-photo_column.image(result["image"], caption="Uploaded photo", width=IMAGE_WIDTH)
-if photo_column.button("Zoom photo", icon=":material/zoom_in:"):
-    zoom_dialog(result["image"], "Uploaded photo")
-tabs = heatmap_column.tabs([name for name, _, _ in HEATMAPS])
-for tab, (name, key, explanation) in zip(tabs, HEATMAPS):
-    tab.caption(explanation)
-    if key in result["overlays"]:
-        tab.image(result["overlays"][key], caption=key, width=IMAGE_WIDTH)
-        if tab.button(f"Zoom {name.lower()} heatmap", icon=":material/zoom_in:", key=f"zoom_{key}"):
-            zoom_dialog(result["overlays"][key], f"{name} heatmap ({key})")
+# Heatmap picker and its explanation sit above the row, so the photo and heatmap start level.
+heatmap_name = st.segmented_control("Heatmap", [name for name, _, _ in HEATMAPS], default="Learned",
+                                    required=True, key="heatmap")
+_, heatmap_key, explanation = next(h for h in HEATMAPS if h[0] == heatmap_name)
+st.caption(explanation)
+
+with st.container(horizontal=True, gap="medium"):
+    with st.container(width=IMAGE_WIDTH):
+        st.image(result["image"], caption="Uploaded photo", width="stretch")
+        if st.button("Zoom photo", icon=":material/zoom_in:", width="stretch"):
+            zoom_dialog(result["image"], "Uploaded photo")
+
+    with st.container(width=IMAGE_WIDTH):
+        if heatmap_key in result["overlays"]:
+            st.image(result["overlays"][heatmap_key], caption=f"{heatmap_name} heatmap", width="stretch")
+            if st.button(f"Zoom {heatmap_name.lower()} heatmap", icon=":material/zoom_in:", width="stretch"):
+                zoom_dialog(result["overlays"][heatmap_key], f"{heatmap_name} heatmap ({heatmap_key})")
+        else:
+            st.info("Not produced for this photo.")
+
+    with st.container(border=True):
+        st.metric("Image score", f"{learned['image_score']:.3f}",
+                  help="0 to 1. On native photos, 0.90 or more is a strong lead, not a verdict.")
+        st.divider()
+        provenance = report["provenance"]
+        st.caption("Metadata verdict")
+        st.markdown(f"**{VERDICTS.get(provenance['verdict'], provenance['verdict'])}**  \n"
+                    f"`{provenance['verdict']}`")
+        st.markdown("\n".join(f"- {finding}" for finding in provenance["findings"]) or "No findings.")
+        st.caption("Metadata is corroboration only: it can be stripped or forged.")
+        st.download_button("Download report.json", result["report_json"], file_name="report.json",
+                           mime="application/json", icon=":material/download:")
+
+st.divider()
+regions_column, candidates_column = st.columns(2, gap="large")
+with regions_column:
+    st.markdown("#### Calibrated regions")
+    st.caption(f"Probability at or above the calibrated threshold of {learned['region_threshold']:.3f}.")
+    if learned["calibrated_regions"]:
+        st.dataframe([{"region": f"L{n}", "bbox": str(r["bbox"]), "peak score": round(r["score"], 3),
+                       "patches": r["patch_count"]} for n, r in enumerate(learned["calibrated_regions"], 1)],
+                     hide_index=True, width="stretch")
     else:
-        tab.info("Not produced for this photo.")
-
-summary_column.metric("Image score", f"{learned['image_score']:.3f}")
-provenance = report["provenance"]
-summary_column.subheader("Metadata verdict")
-summary_column.write(f"**{VERDICTS.get(provenance['verdict'], provenance['verdict'])}** "
-                     f"(`{provenance['verdict']}`)")
-summary_column.markdown("\n".join(f"- {finding}" for finding in provenance["findings"]) or "No findings.")
-summary_column.caption("Metadata is corroboration only: it can be stripped or forged.")
-
-st.subheader(f"Calibrated regions (probability >= {learned['region_threshold']:.3f})")
-if learned["calibrated_regions"]:
-    st.dataframe([{"region": f"L{n}", "bbox": str(r["bbox"]), "peak score": round(r["score"], 3),
-                   "patches": r["patch_count"]} for n, r in enumerate(learned["calibrated_regions"], 1)],
-                 hide_index=True)
-else:
-    st.write("None above the calibrated threshold.")
-
-st.subheader("Ranked candidates")
-st.caption("Top 2% of this image: where to look, not whether it was edited.")
-st.dataframe([{"candidate": f"C{n}", "bbox": str(r["bbox"]), "patches": r["patch_count"]}
-              for n, r in enumerate(learned["ranked_candidates"], 1)], hide_index=True)
-
-st.download_button("Download report.json", result["report_json"],
-                   file_name="report.json", mime="application/json")
+        st.write("None above the calibrated threshold.")
+with candidates_column:
+    st.markdown("#### Ranked candidates")
+    st.caption("Top 2% of this image: where to look, not whether it was edited.")
+    st.dataframe([{"candidate": f"C{n}", "bbox": str(r["bbox"]), "patches": r["patch_count"]}
+                  for n, r in enumerate(learned["ranked_candidates"], 1)], hide_index=True, width="stretch")
