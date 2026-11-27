@@ -147,7 +147,7 @@ if st.button("Analyze", type="primary"):
     try:
         image_path = folder / Path(uploaded.name).name
         image_path.write_bytes(uploaded.getvalue())
-        with st.spinner("Analyzing (about 15 s)..."):
+        with st.spinner("Analyzing (about 1 min for a 12 MP photo, longer for larger ones)..."):
             report = analyze_image(image_path, folder / "output", learned=True)
         outputs = report["outputs"]
         # Keep only what the page shows, in memory, so the folder can be deleted below.

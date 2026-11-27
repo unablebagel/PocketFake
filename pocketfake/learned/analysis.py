@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,13 @@ from .detector import PatchHead, image_score, score_map, smooth_patches
 from .features import DEFAULT_BACKBONE, PATCH, DinoPatchFeatures
 
 DEFAULT_HEAD = Path(__file__).resolve().parent / "weights" / "head.npz"
+
+
+@lru_cache(maxsize=2)
+def _extractor(backbone: str) -> DinoPatchFeatures:
+    """The frozen DINOv2 backbone, loaded once per process: a long-running caller such as the
+    dashboard would otherwise reload its weights (about 6 s) for every photo."""
+    return DinoPatchFeatures(backbone)
 
 
 def _components(binary: np.ndarray) -> list[list[tuple[int, int]]]:
@@ -90,8 +98,8 @@ def _save_map(rgb: np.ndarray, heatmap: np.ndarray, regions: list[dict[str, Any]
         draw.rectangle((x1, y1, x2 - 1, y2 - 1), outline=(255, 255, 255), width=3)
         draw.text((x1 + 4, y1 + 4), f"{prefix}{number} {region['score']:.2f}", fill=(255, 255, 255),
                   stroke_width=2, stroke_fill=(0, 0, 0))
-    Image.fromarray(colored).save(heatmap_path)
-    overlay.save(overlay_path)
+    Image.fromarray(colored).save(heatmap_path, compress_level=2)
+    overlay.save(overlay_path, compress_level=2)
 
 
 def learned_analysis(
@@ -111,7 +119,7 @@ def learned_analysis(
         )
     head = PatchHead.load(head_path)
     backbone = head.metadata.get("backbone", DEFAULT_BACKBONE)
-    extractor = DinoPatchFeatures(backbone)
+    extractor = _extractor(backbone)
     probabilities = score_map(extractor, head, rgb)
     smoothed = smooth_patches(probabilities)
     threshold = float(head.metadata.get("region_threshold", 0.5))

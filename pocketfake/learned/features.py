@@ -90,16 +90,33 @@ def _box_sums(values: np.ndarray, radius: int) -> np.ndarray:
     return integral[y1][:, x1] - integral[y0][:, x1] - integral[y1][:, x0] + integral[y0][:, x0]
 
 
+def _torch_box_sums(values: torch.Tensor, radius: int) -> torch.Tensor:
+    """Sum over a (2r+1)^2 window clipped at the borders, for a (channels, rows, columns) tensor.
+    Zero padding makes the clipped window exact; each output is a direct sum, not a difference of
+    large running totals, so float32 is enough."""
+    return torch.nn.functional.avg_pool2d(values[None], 2 * radius + 1, stride=1, padding=radius,
+                                          divisor_override=1)[0]
+
+
 def context(grid: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Per-patch ring mean of the surrounding features, and the whole-image mean feature."""
+    """Per-patch ring mean of the surrounding features, and the whole-image mean feature.
+
+    Computed with torch on the GPU when there is one (on the CPU otherwise): at 24 MP the ViT-B grid
+    holds about 380 million values, which took around 28 s with float64 numpy integral images."""
     rows, columns, dims = grid.shape
-    ones = np.ones((rows, columns, 1))
-    count = _box_sums(ones, CONTEXT_OUTER) - _box_sums(ones, CONTEXT_INNER)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ring = np.empty(grid.shape, dtype=np.float16)
-    for start in range(0, dims, 128):
-        chunk = grid[..., start : start + 128].astype(np.float64)
-        ring[..., start : start + 128] = (_box_sums(chunk, CONTEXT_OUTER) - _box_sums(chunk, CONTEXT_INNER)) / count
-    image_mean = grid.reshape(-1, dims).astype(np.float64).mean(axis=0).astype(np.float32)
+    total = torch.zeros(dims, dtype=torch.float64, device=device)
+    with torch.inference_mode():
+        ones = torch.ones((1, rows, columns), dtype=torch.float32, device=device)
+        count = _torch_box_sums(ones, CONTEXT_OUTER) - _torch_box_sums(ones, CONTEXT_INNER)
+        for start in range(0, dims, 256):
+            chunk = torch.from_numpy(np.ascontiguousarray(grid[..., start : start + 256].transpose(2, 0, 1)))
+            chunk = chunk.to(device).float()
+            total[start : start + 256] = chunk.double().sum(dim=(1, 2))
+            mean = (_torch_box_sums(chunk, CONTEXT_OUTER) - _torch_box_sums(chunk, CONTEXT_INNER)) / count
+            ring[..., start : start + 256] = mean.half().permute(1, 2, 0).cpu().numpy()
+    image_mean = (total / (rows * columns)).float().cpu().numpy()
     return ring, image_mean
 
 

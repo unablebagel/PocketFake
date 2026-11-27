@@ -40,7 +40,7 @@ You need Windows, Python 3.10 or newer, about 4 GB of free disk space and intern
    .venv\Scripts\python -c "import torch, streamlit, pocketfake; print('ok')"
    ```
 
-4. Run one analysis on the command line. The first run downloads the DINOv2 model (about 330 MB, saved under `%USERPROFILE%\.cache\torch`). Later runs take about 15 seconds:
+4. Run one analysis on the command line. The first run downloads the DINOv2 model (about 330 MB, saved under `%USERPROFILE%\.cache\torch`). On a desktop GPU, later runs take about 1 minute for a 12 MP photo and about 1.5–2 minutes for a 24 MP photo:
 
    ```powershell
    .venv\Scripts\python -m pocketfake analyze dataset\apple\case_B001\edited.JPG --output output\check --learned
@@ -61,7 +61,7 @@ Start it:
 A browser tab opens at <http://localhost:8501>. If it doesn't, open that address yourself. The first time, Streamlit may ask for an email in the terminal; press Enter to skip it.
 
 1. Under **Photo**, click **Browse files** and choose one JPEG or PNG. Upper-case extensions such as `.JPG` work.
-2. Click **Analyze**. A spinner shows for about 15 seconds while the model loads and runs.
+2. Click **Analyze**. A spinner shows while the analysis runs: on a desktop GPU, about 1 minute for a 12 MP photo and about 1.5–2 minutes for a 24 MP photo. The model stays loaded, so later photos skip its few seconds of loading.
 3. Read the results (see section 3).
 4. To look closely at the photo or a heatmap, click **Zoom photo** or **Zoom ... heatmap** under it. A larger viewer opens: scroll to zoom in and out (up to 800%), drag to move around, and double-click or press **Fit** to see the whole image again. Close it with ✕ or `Esc`.
 5. To analyze another photo, remove the current file with ✕, choose the next one and click **Analyze** again. Results from the previous photo are cleared when you change the photo.

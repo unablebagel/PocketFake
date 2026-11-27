@@ -239,17 +239,17 @@ def compare_pair(
     difference_path = output_dir / "paired_difference.png"
     overlay_path = output_dir / "paired_mask_overlay.png"
     aligned_path = output_dir / "aligned_original.png"
-    Image.fromarray(np.uint8(mask) * 255, mode="L").save(mask_path)
+    Image.fromarray(np.uint8(mask) * 255, mode="L").save(mask_path, compress_level=2)
     limit = float(np.quantile(difference, 0.995)) + 1e-6
-    Image.fromarray(colorize_heatmap(np.clip(difference / limit, 0.0, 1.0))).save(difference_path)
+    Image.fromarray(colorize_heatmap(np.clip(difference / limit, 0.0, 1.0))).save(difference_path, compress_level=2)
     overlay = edited.astype(np.float32)
     tint = np.zeros_like(overlay)
     tint[..., 0] = 255
     tint[..., 2] = 80
     alpha = (0.48 * mask.astype(np.float32))[..., None]
     overlay = np.uint8(np.clip(overlay * (1.0 - alpha) + tint * alpha, 0, 255))
-    Image.fromarray(overlay).save(overlay_path)
-    Image.fromarray(original_aligned).save(aligned_path)
+    Image.fromarray(overlay).save(overlay_path, compress_level=2)
+    Image.fromarray(original_aligned).save(aligned_path, compress_level=2)
 
     result: dict[str, Any] = {
         "edited": extract_metadata(edited_path),
