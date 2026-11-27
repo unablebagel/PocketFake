@@ -112,7 +112,7 @@ Example results from the dataset:
 
 From `docs/apple-clean-up-detection.md` and the `limitations` field in `report.json`:
 
-- About 1 in 5 untouched native iPhone photos still raises a calibrated region, so a region alone is not enough.
+- About 1 in 4 untouched native iPhone photos still raises a calibrated region, so a region alone is not enough.
 - Localisation is weaker on iPhone-source photos, and on edits inside busy foliage, fine repeated structure (tiles, escalators, lanterns), asphalt or plain sky.
 - Tiny edits, such as changing one word of text (`samsung\case_A004`), may show no marking at all.
 - It has not been validated on photos that were re-shared or re-compressed (messaging apps, social media, screenshots).

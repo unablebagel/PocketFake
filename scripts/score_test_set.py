@@ -1,6 +1,6 @@
 """Score the independent iPhone test set once with the shipped learned head.
 
-The pairs in dataset/apple/test/test_* are never read by training, the context experiments or the
+The pairs in dataset/apple/test/ are never read by training, the context experiments or the
 held-out renders (those only read dataset/apple/case_* and untouched/). They are scored once, with
 the shipped head and its shipped threshold, and the result is kept as the independent estimate of
 localisation on new iPhone photos. Do not train or tune on them: the script refuses to overwrite an
@@ -36,7 +36,7 @@ from train_patch_head import APPLE, REPOSITORY, auroc, load_pair
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--test", type=Path, default=APPLE / "test")
-    parser.add_argument("--pattern", default="test_*", help="glob of pair folders under --test")
+    parser.add_argument("--pattern", default="*", help="glob of pair folders under --test")
     parser.add_argument("--head", type=Path, default=DEFAULT_HEAD)
     parser.add_argument("--output", type=Path, default=REPOSITORY / "output" / "test_set")
     parser.add_argument("--force", action="store_true", help="overwrite an existing record")

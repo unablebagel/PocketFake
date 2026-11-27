@@ -147,9 +147,9 @@ def learned_analysis(
         "ranked_candidates": candidates,
         "outputs": {name: str(path.resolve()) for name, path in paths.items()},
         "limitations": (
-            "Trained on 33 real Apple Clean Up pairs (14 of iPhone photos) and 49 untouched iPhone "
-            "photos, as original-quality files. Calibrated regions exceed a probability that only 0.1% "
-            "of patches in untouched photos exceed, but about 1 in 5 untouched native iPhone photos "
+            "Trained on 40 real Apple Clean Up pairs (26 of iPhone photos) and 44 untouched iPhone "
+            "photos, all original camera exports. Calibrated regions exceed a probability that only 0.1% "
+            "of patches in untouched photos exceed, but about 1 in 4 untouched native iPhone photos "
             "still raises one. Localisation is weaker on iPhone-source photos and on edits inside "
             "busy foliage, fine repeated structure or plain sky, and has not been validated on "
             "re-shared or re-compressed copies. Ranked candidates are the top 2% of every image, so "
