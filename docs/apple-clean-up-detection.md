@@ -1,6 +1,6 @@
 # Detecting Apple Photos Clean Up
 
-Status as of 2026-09-25 (33 real Clean Up training pairs, 14 of them from iPhone photos; 49 untouched iPhone photos; a separate 10-pair iPhone test set that is never trained on). **Shipped head: DINOv2 ViT-B/14 with context features, trained on corrected multi-region masks.** Its figures are in "Current shipped head"; summary items 2–9 and the older result sections were measured before the mask correction, mostly with the previous ViT-S/14 head, and are kept as history. Summary items 13–16 were added on 2026-11-10: 21 further iPhone pairs (`case_E001`–`E021`) exist but are not in the shipped head. Pixel evidence is primary. Metadata is a fallback that only corroborates, because it can be stripped or forged.
+Status as of 2026-11-27 (40 native Clean Up training pairs, 26 of them from iPhone photos; 44 untouched iPhone photos; no re-shared copies; a separate 10-pair test set that is never trained on). **Shipped head: DINOv2 ViT-B/14 with context features, trained on corrected multi-region masks and native files only (summary item 17).** Its figures are in "Current shipped head"; summary items 2–9 and the older result sections were measured before the mask correction, mostly with the previous ViT-S/14 head, and are kept as history. Summary items 13–16 were added on 2026-11-10: 21 further iPhone pairs (`case_E001`–`E021`) exist but are not in the shipped head. Pixel evidence is primary. Metadata is a fallback that only corroborates, because it can be stripped or forged.
 
 Scope: original-quality files. WhatsApp copies and re-compressed files are out of scope for now. The training script can still include them with `--reshares`.
 
@@ -35,12 +35,36 @@ The goal is localisation: highlight the areas an examiner should inspect in a su
 14. **Twenty more iPhone pairs: better localisation, more false alarms, not shipped (2026-11-10).** Retraining ViT-B with `case_E001`–`E021` (53 pairs; E020 is held out) raises leave-one-case-out mean patch AUROC on the 14 older iPhone-source pairs from 0.889 to 0.918 and scores the E pairs at 0.947 (the shipped head, which never saw them: 0.910). But untouched native iPhone photos with a false calibrated region rise from 8 to 11 of 41, and the image score separates edits from untouched photos less well. On the independent test set the two heads tie on the top candidate (7 of 10) and the retrained head is worse on the three hard pairs. The shipped head stays. See "More pairs, hard negatives and a non-linear head".
 15. **Hard-negative mining trades localisation for false alarms.** Adding each untouched photo's highest-scoring patches as negatives lowers the false alarms from 11 to 7 of 41, but mean patch AUROC falls from 0.952 to 0.935 and the hard cases fall most.
 16. **A non-linear head does not help.** One hidden layer of 64 to 1024 units separates iPhone fills from the hardest clean iPhone patches no better than the linear head (AUROC about 0.60 on held-out rows, where 0.50 is chance). The remaining errors come from the features and the mix of training data, not from the head.
+17. **Native-only training data, shipped (2026-11-27).** The head was retrained without any re-shared copies (pairs A001–A003, C002 and C004, and 8 re-shared untouched photos) and with 12 more native iPhone 15 Pro Max pairs (F set): 40 pairs, 44 untouched photos. It was shipped so that every training photo is an original camera export, consistent with re-shared copies being out of scope. It is not a clear accuracy gain. On a new 10-pair test set it localises better (mean patch AUROC 0.861 → 0.911), but almost all of that comes from the 8 iPhone 15 Pro Max pairs, the same phone as the F training pairs. On 20 iPhone 18 Pro pairs that neither head trained on, it is slightly worse (0.911 → 0.898; top candidate on the edit 12 → 10 of 20), and false alarms on untouched photos rise from 8/41 to 10/44. See "Current shipped head" and "Independent test set (2026-11-27)".
 
 ## Current shipped head
 
-`pocketfake/learned/weights/head.npz`: DINOv2 ViT-B/14 context head (9216 features per patch), trained on all 33 pairs and 49 untouched photos with corrected multi-region masks. Region threshold 0.747. Built with `scripts/train_patch_head.py --backbone dinov2_vitb14`; full record in `head.eval.json`.
+`pocketfake/learned/weights/head.npz`: DINOv2 ViT-B/14 context head (9216 features per patch), trained on 40 native pairs and 44 native untouched photos with corrected multi-region masks, about 196,000 patch rows. Region threshold 0.751. Built with
 
-| Corrected masks | Shipped ViT-B/14 | ViT-S/14, same labels | TruFor (benchmark) |
+```
+python scripts/train_patch_head.py --backbone dinov2_vitb14 --exclude case_A001 case_A002 case_A003 case_C002 case_C004 'case_E*'
+```
+
+Full record in `head.eval.json`; run outputs in `output/retrain_f/` (not in git).
+
+- **Training pairs (40):** B001–B016, C001, C003, C005–C009, D001–D005, and F001, F004–F006, F010, F011, F013, F014, F017–F020. The 12 F pairs are from an iPhone 15 Pro Max (F014, F019 and F020 have no camera EXIF, but their size and quantisation match native exports).
+- **Left out:** the re-shared pairs A001–A003, C002 and C004 (1280 px, no camera EXIF); A004 (no original); the E pairs (kept as an independent check); and the 10 test pairs in `dataset/apple/test/`.
+- **Untouched photos (44):** the 8 re-shared copies (IMG_2245, 7367, 7485, 7560, 7561, 9197, 9318, 9331) were deleted, and IMG_0840, 0854 and 0857 were added.
+- `scripts/train_patch_head.py` now takes `--exclude` (folder-name patterns) and reads only JPEG/PNG files, so the HEIC copies that used to sit in `case_B001` no longer crash it.
+
+| | Previous head (33 pairs, shipped until 2026-11-27) | Shipped head (40 native pairs) |
+|---|---|---|
+| **Leave-one-case-out, 28 native pairs in both:** mean / median patch AUROC | 0.940 / 0.987 | 0.934 / 0.994 |
+| **Leave-one-case-out, all native pairs:** mean / median patch AUROC | 0.940 / 0.987 (28) | 0.937 / 0.992 (40) |
+| **Untouched native iPhone photos with a false calibrated region** | 8 / 41 | 10 / 44 |
+| **Image score: edit vs untouched iPhone** | 0.936 | 0.941 |
+| **New test set (10 pairs):** mean patch AUROC / top candidate on the edit | 0.861 / 8 of 10 | 0.911 / 7 of 10 |
+| **20 E pairs (iPhone 18 Pro):** mean patch AUROC / top candidate on the edit | 0.911 / 12 of 20 | 0.898 / 10 of 20 |
+
+- Among the 28 shared pairs, the new head does better on C007, C008 and C009, and worse on B014, C006, D001 and D003.
+- The table below records the previous head against ViT-S and TruFor, on the 33-pair data and the retired test set.
+
+| Corrected masks | Previous ViT-B/14 (33 pairs) | ViT-S/14, same labels | TruFor (benchmark) |
 |---|---|---|---|
 | **Leave-one-case-out, iPhone-source (14):** mean patch AUROC | **0.889** | 0.823 | 0.894 |
 | top candidate on the edit / hottest patch inside the edit | **9** / **8** of 14 | 8 / 8 of 14 | 8 / 3 of 14 |
@@ -137,9 +161,35 @@ On the 19-pair set, the fused map beat the learned map on the smallest re-shared
 - **The shipped head is not validated on re-shared or re-compressed copies.** It was trained on original-quality files only; retrain with `--reshares` to measure it.
 - **The reference masks are derived from paired differences**, so they include Apple's feathered blend halo. Since 2026-09-25 they keep every separate edited region (see summary item 10); results measured before that used only the largest region.
 
-## Independent iPhone test set
+## Independent test set (2026-11-27)
 
-`dataset/apple/test/test_A001`–`test_A010`: 10 Clean Up pairs from an iPhone 18 Pro (iOS 27), captured 2026-09-24. Every edit carries Apple's Clean Up declaration and every original has none. Training, the context experiments and the held-out renders read only `dataset/apple/case_*` and `untouched/`, so these pairs are never trained or tuned on.
+`dataset/apple/test/`: 10 pairs that no head has trained on: E020 and E022 (iPhone 18 Pro), and F002, F003, F007, F008, F009, F012, F015 and F016 (iPhone 15 Pro Max). How they were picked:
+- No head or experiment had trained on them or been chosen using them.
+- Photos taken on the same day stay on the same side: F008 and F009, and F015 and F016, are both in the test set; F004–F006 are all in training.
+- Intact camera metadata, and a spread of edit sizes (0.5–14% of the frame) and scenes.
+- No detector score was looked at while choosing.
+
+Each head scored the set once (`scripts/score_test_set.py`, records in `output/retrain_f/test_shipped/` and `output/retrain_f/test_new/`). The 20 other E pairs, which neither head trained on, were scored as a second check (`output/e_pairs/shipped_on_E/`, `output/retrain_f/new_on_E/`).
+
+| | Previous head, test set | New head, test set | Previous head, 20 E pairs | New head, 20 E pairs |
+|---|---|---|---|---|
+| Mean / median patch AUROC | 0.861 / 0.949 | **0.911 / 0.967** | **0.911 / 0.951** | 0.898 / 0.945 |
+| Top 2% of patches inside the edit | 0.39 | **0.57** | **0.30** | 0.28 |
+| Top candidate on the edit | **8 / 10** | 7 / 10 | **12 / 20** | 10 / 20 |
+| Edit among the top 3 candidates | 9 / 10 | 9 / 10 | **14 / 20** | 12 / 20 |
+| Edits with a calibrated region on the edit | **8 / 10** | 7 / 10 | **13 / 20** | 12 / 20 |
+| Calibrated regions off the edit | **36** | 47 | 64 | **62** |
+| Image score: edit vs own original | **0.85** | 0.83 | 0.80 | **0.82** |
+
+- **The test-set gain is from the F pairs.** F002 (0.72 → 0.98) and F007 (0.74 → 0.96) improve most. Both E pairs get worse (E020 0.75 → 0.70, E022 0.93 → 0.91). On the 20 E pairs the new head has a higher AUROC on only 7. Adding pairs from one phone moves the head toward that phone, as the 53-pair E retrain did.
+- **F012 is missed by both heads:** the edit covers 0.5% of the frame.
+- **The new head's image scores are higher across the board**, on originals too: 8 of 10 edits reach 0.90 (previous head: 2), but it separates edits from their originals no better.
+
+## Retired iPhone test set (until 2026-11-27)
+
+Retired because the previous head was chosen with it, and it had been scored under ViT-S, ViT-B, TruFor and the 53-pair head. Now in `dataset/apple/test_old/`; the record is `output/test_set/summary.json`.
+
+`dataset/apple/test_old/test_A001`–`test_A010`: 10 Clean Up pairs from an iPhone 18 Pro (iOS 27), captured 2026-09-24. Every edit carries Apple's Clean Up declaration and every original has none. Training, the context experiments and the held-out renders read only `dataset/apple/case_*` and `untouched/`, so these pairs are never trained or tuned on.
 
 `scripts/score_test_set.py` scored them once with the shipped head and its shipped threshold (0.8003). The record is `output/test_set/summary.json`, with one sheet per pair. The script refuses to overwrite an existing record; rerun it with `--force` only if the test set itself changes, never to try another model on it. A future model should be compared on this set once, after all its choices are fixed on the training cases.
 
@@ -331,7 +381,7 @@ The shipped head scored the 20 E pairs once before they were trained on (`script
    - an edge- or boundary-aware target: in C006 the context head's candidates trace the fill's edge.
 3. **More iPhone-source training pairs, aimed at the failure textures:** Clean Up on bare foliage, asphalt, grating, repeated structure and plain sky as well as on objects, several edits per photo. Fine-tuning needs them. Keep them in `case_*`, separate from the test set. The 20 E pairs showed that more pairs of one kind shift the head toward that kind, so the next pairs should widen the mix. The E pairs are not in the shipped head.
 4. **Untouched photos from other iPhone models and photographers**, for example CSAFE (30 iPhone 11/12/14 Pro devices, CC BY 4.0). Only 8 of the 49 untouched photos are from the iPhone 18 Pro, the phone behind all the E pairs and the test set.
-5. **A new independent test set.** The current 10 pairs have been scored under ViT-S, ViT-B, TruFor and the 53-pair head. Collect fresh pairs before the next model choice; `case_E020` is one.
+5. **Keep the new test set clean.** `dataset/apple/test/` has been scored once by each of two heads. Compare the next model on it once, after every choice is fixed on the training cases. The 20 E pairs are now also a comparison set, so pairs for the next retrain should come from other phones.
 6. **Image-level decision.** Fit an image-level classifier on pooled patch statistics, and report its false-positive rate on held-out untouched photos before trusting it.
 7. **Validate C2PA signatures** with `c2pa-python`, for the metadata fallback.
 8. **Device workflow:** for casework with a device or iCloud extraction, the Photos library keeps the original beside `FullSizeRender.*`. Pair them and run `compare`. The Clean Up-specific identifiers in `Photos.sqlite` and `Adjustments.plist` are unverified.
