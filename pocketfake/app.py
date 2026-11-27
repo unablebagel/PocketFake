@@ -14,9 +14,10 @@ from pathlib import Path
 
 import streamlit as st
 import streamlit.components.v1 as components
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from pocketfake.pipeline import analyze_image
+from pocketfake.visualization import OTHER_BOX, TOP_BOX
 
 VERDICTS = {
     "declared_apple_clean_up": "The file declares an Apple Clean Up edit",
@@ -27,12 +28,49 @@ VERDICTS = {
 
 # Fixed display width in pixels, so a full photo and its heatmap fit on screen at a glance.
 IMAGE_WIDTH = 380
+LEADS = 8  # close-ups per box set under "Where to look" (the detector boxes at most 8 areas)
+
+
+def where(bbox: list[int], width: int, height: int) -> str:
+    """A box's position in words (thirds of the photo), e.g. 'top left' or 'centre'."""
+    x = (bbox[0] + bbox[2]) / 2 / width
+    y = (bbox[1] + bbox[3]) / 2 / height
+    row = "top" if y < 1 / 3 else "bottom" if y > 2 / 3 else "middle"
+    column = "left" if x < 1 / 3 else "right" if x > 2 / 3 else "centre"
+    return "centre" if (row, column) == ("middle", "centre") else f"{row} {column}"
+
+
+def size_of(bbox: list[int], width: int, height: int) -> str:
+    share = 100 * (bbox[2] - bbox[0]) * (bbox[3] - bbox[1]) / (width * height)
+    return "under 0.1% of photo" if share < 0.05 else f"{share:.1f}% of photo"
+
+
+def lead_closeups(photo: Image.Image, boxes: list[dict], prefix: str) -> list[dict]:
+    """Close-ups of the boxes on the plain photo, in rank order, each outlined, with a label in words."""
+    width, height = photo.size
+    closeups = []
+    for number, box in enumerate(boxes[:LEADS], start=1):
+        x1, y1, x2, y2 = box["bbox"]
+        margin = max(80, (x2 - x1) // 2, (y2 - y1) // 2)  # some surroundings, for context
+        left, top = max(0, x1 - margin), max(0, y1 - margin)
+        crop = photo.crop((left, top, min(width, x2 + margin), min(height, y2 + margin))).copy()
+        line = max(3, max(crop.size) // 120)
+        ImageDraw.Draw(crop).rectangle((x1 - left, y1 - top, x2 - left - 1, y2 - top - 1),
+                                       outline=TOP_BOX if number == 1 else OTHER_BOX, width=line)
+        crop.thumbnail((480, 480))
+        buffer = io.BytesIO()
+        crop.save(buffer, format="JPEG", quality=90)
+        closeups.append({"image": buffer.getvalue(), "label": f"{number}. {prefix}{number}",
+                         "where": where(box["bbox"], width, height),
+                         "size": size_of(box["bbox"], width, height)})
+    return closeups
 
 HEATMAPS = [
     ("Learned", "learned_overlay",
      "Main evidence. A detector trained on real generative edits scores every small patch of the "
-     "photo; red areas look most like a generative fill. Boxes L1, L2... are calibrated regions; "
-     "C1, C2... are ranked candidates, shown when no region passes the threshold."),
+     "photo; red areas look most like a generative fill. Numbered boxes are ranked, most suspicious "
+     "first: the yellow box 1 is where to look first. L boxes passed the calibrated threshold; C boxes "
+     "are the most suspicious 2% of this photo. Switch between them with Boxes."),
     ("Fused", "fused_overlay",
      "The learned map averaged with the handcrafted map. A second opinion that sometimes picks out "
      "very small edits better than the learned map alone."),
@@ -150,12 +188,21 @@ if st.button("Analyze", type="primary"):
         with st.spinner("Analyzing (about 1 min for a 12 MP photo, longer for larger ones)..."):
             report = analyze_image(image_path, folder / "output", learned=True)
         outputs = report["outputs"]
+        learned_report = report["learned"]
+        with Image.open(outputs["analyzed_image"]) as analyzed:  # same orientation and size as the boxes
+            photo_size = analyzed.size
+            photo = analyzed.convert("RGB")
+        closeups = {"L": lead_closeups(photo, learned_report["calibrated_regions"], "L"),
+                    "C": lead_closeups(photo, learned_report["ranked_candidates"], "C")}
         # Keep only what the page shows, in memory, so the folder can be deleted below.
         st.session_state["result"] = {
+            "photo_size": photo_size,
+            "closeups": closeups,
             "key": upload_key,
             "report": report,
             "image": image_path.read_bytes(),
-            "overlays": {key: Path(outputs[key]).read_bytes() for _, key, _ in HEATMAPS if outputs.get(key)},
+            "overlays": {key: Path(outputs[key]).read_bytes()
+                         for key in [k for _, k, _ in HEATMAPS] + ["learned_candidates_overlay"] if outputs.get(key)},
             "report_json": Path(outputs["report"]).read_bytes(),
         }
     except Exception as error:  # show any failure (e.g. PyTorch missing) instead of crashing
@@ -177,6 +224,18 @@ heatmap_name = st.segmented_control("Heatmap", [name for name, _, _ in HEATMAPS]
                                     required=True, key="heatmap")
 _, heatmap_key, explanation = next(h for h in HEATMAPS if h[0] == heatmap_name)
 st.caption(explanation)
+
+# Which numbered boxes to show: calibrated regions (L) when there are any, or the ranked candidates (C).
+BOX_SETS = {"L · calibrated regions": "L", "C · ranked candidates": "C"}
+if learned["calibrated_regions"]:
+    box_set = BOX_SETS[st.segmented_control(
+        "Boxes", list(BOX_SETS), default="L · calibrated regions", required=True, key="boxes",
+        help="L boxes passed the calibrated threshold. C boxes are the most suspicious 2% of this photo, "
+             "which every photo has.")]
+else:
+    box_set = "C"
+if heatmap_key == "learned_overlay" and box_set == "C" and "learned_candidates_overlay" in result["overlays"]:
+    heatmap_key = "learned_candidates_overlay"
 
 with st.container(horizontal=True, gap="medium"):
     with st.container(width=IMAGE_WIDTH):
@@ -206,18 +265,37 @@ with st.container(horizontal=True, gap="medium"):
                            mime="application/json", icon=":material/download:")
 
 st.divider()
+st.markdown("#### Where to look, in order")
+kind = "calibrated region (L)" if box_set == "L" else "ranked candidate (C)"
+st.caption(f"Every {kind} box from the learned heatmap, cut out of the photo, most suspicious first. "
+           "Box 1 (yellow) is the top suspect. These are leads to check, not proof of an edit.")
+closeups = result["closeups"][box_set]
+if closeups:
+    for start in range(0, len(closeups), 4):
+        for column, closeup in zip(st.columns(4, gap="medium"), closeups[start:start + 4]):
+            with column:
+                st.image(closeup["image"], width="stretch")
+                st.markdown(f"**{closeup['label']}** · {closeup['where']}  \n{closeup['size']}")
+else:
+    st.write("No suspicious areas were boxed in this photo.")
+
+width, height = result["photo_size"]
 regions_column, candidates_column = st.columns(2, gap="large")
 with regions_column:
     st.markdown("#### Calibrated regions")
-    st.caption(f"Probability at or above the calibrated threshold of {learned['region_threshold']:.3f}.")
+    st.caption(f"Probability at or above the calibrated threshold of {learned['region_threshold']:.3f}, "
+               "which only 0.1% of patches in unedited photos reach. Ranked by peak score.")
     if learned["calibrated_regions"]:
-        st.dataframe([{"region": f"L{n}", "bbox": str(r["bbox"]), "peak score": round(r["score"], 3),
-                       "patches": r["patch_count"]} for n, r in enumerate(learned["calibrated_regions"], 1)],
-                     hide_index=True, width="stretch")
+        st.dataframe([{"rank": n, "box": f"L{n}", "where": where(r["bbox"], width, height),
+                       "size": size_of(r["bbox"], width, height), "peak score": round(r["score"], 3),
+                       "pixels (x1, y1, x2, y2)": str(r["bbox"])}
+                      for n, r in enumerate(learned["calibrated_regions"], 1)], hide_index=True, width="stretch")
     else:
-        st.write("None above the calibrated threshold.")
+        st.write("None above the calibrated threshold, so the heatmap shows the ranked candidates instead.")
 with candidates_column:
     st.markdown("#### Ranked candidates")
-    st.caption("Top 2% of this image: where to look, not whether it was edited.")
-    st.dataframe([{"candidate": f"C{n}", "bbox": str(r["bbox"]), "patches": r["patch_count"]}
+    st.caption("The most suspicious 2% of this photo, ranked. Every photo has them, so they show where "
+               "to look, not whether it was edited.")
+    st.dataframe([{"rank": n, "box": f"C{n}", "where": where(r["bbox"], width, height),
+                   "size": size_of(r["bbox"], width, height), "pixels (x1, y1, x2, y2)": str(r["bbox"])}
                   for n, r in enumerate(learned["ranked_candidates"], 1)], hide_index=True, width="stretch")

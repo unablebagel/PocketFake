@@ -82,13 +82,14 @@ Above the results, the **Heatmap** buttons (Learned, Fused, Handcrafted) choose 
 |---|---|
 | **Warning line** | A reminder that results are leads for an examiner, not proof. |
 | **Uploaded photo** | Your photo as uploaded. **Zoom photo** opens it in the zoom viewer. |
-| **Learned** heatmap | `learned_overlay.png`, the main heatmap from the learned detector. Red is more suspicious. Boxes are labelled `L1`, `L2`... for calibrated regions, or `C1`, `C2`... for ranked candidates when no region passed the threshold. |
+| **Learned** heatmap | `learned_overlay.png`, the main heatmap from the learned detector. Red is more suspicious. Boxes are numbered by rank, most suspicious first: box 1 is yellow with a thicker line, the rest are white. They are labelled `L1`, `L2`... for calibrated regions, or `C1`, `C2`... for ranked candidates. When a photo has calibrated regions, a **Boxes** switch above the photos chooses which set is drawn (L or C); with none, the C boxes are shown. |
 | **Fused** heatmap | `fused_overlay.png`, the learned map averaged with the handcrafted visual map. Sometimes better on very small edits. |
 | **Handcrafted** heatmap | `overlay.png`, the older handcrafted signals (seams, softness, texture). Weaker evidence: use it as extra leads only. |
 | **Metadata verdict** | In the summary card, under the image score: what the file's metadata declares about editing (see section 4). |
 | **Image score** | At the top of the summary card. 0 to 1. How strongly the most suspicious small area of the photo looks like a generative fill. See below. |
-| **Calibrated regions** | Areas whose probability passed the detector's calibrated threshold (shown under the heading). Each has a bounding box, a peak score and a patch count. Often empty. |
-| **Ranked candidates** | The top 2% of this photo's patches, grouped into areas. **These appear on every photo, edited or not.** They tell you where to look, not whether the photo was edited. |
+| **Where to look, in order** | Below the heatmap: a close-up of every box in the chosen set (L or C) on the plain photo, in rank order, each with its position in words (for example "bottom centre") and its size as a share of the photo. Start with box 1. |
+| **Calibrated regions** | Areas whose probability passed the detector's calibrated threshold (shown under the heading), ranked by peak score. Each row gives the rank, the box label, where it is, its size, the peak score and its pixel coordinates. Often empty. |
+| **Ranked candidates** | The top 2% of this photo's patches, grouped into areas and ranked, with the same position, size and pixel columns. **These appear on every photo, edited or not.** They tell you where to look, not whether the photo was edited. |
 | **Download report.json** | At the bottom of the summary card. The full report, with the same data as the command line's `report.json`. |
 
 A bounding box is `[left, top, right, bottom]` in pixels, measured from the top-left corner of the photo.

@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
-from ..visualization import colorize_heatmap
+from ..visualization import colorize_heatmap, draw_ranked_boxes
 from .detector import PatchHead, image_score, score_map, smooth_patches
 from .features import DEFAULT_BACKBONE, PATCH, DinoPatchFeatures
 
@@ -87,19 +87,17 @@ def _to_pixels(grid: np.ndarray, height: int, width: int) -> np.ndarray:
     return result
 
 
-def _save_map(rgb: np.ndarray, heatmap: np.ndarray, regions: list[dict[str, Any]], prefix: str,
-              heatmap_path: Path, overlay_path: Path) -> None:
+def _save_map(rgb: np.ndarray, heatmap: np.ndarray, boxes: list[tuple[list[dict[str, Any]], str, Path]],
+              heatmap_path: Path) -> None:
+    """Save the coloured heatmap, and one overlay per (regions, label prefix, path) in ``boxes``."""
     colored = colorize_heatmap(heatmap)
     alpha = (0.15 + 0.6 * heatmap)[..., None]
-    overlay = Image.fromarray(np.uint8(np.clip(rgb * (1 - alpha) + colored * alpha, 0, 255)))
-    draw = ImageDraw.Draw(overlay)
-    for number, region in enumerate(regions, start=1):
-        x1, y1, x2, y2 = region["bbox"]
-        draw.rectangle((x1, y1, x2 - 1, y2 - 1), outline=(255, 255, 255), width=3)
-        draw.text((x1 + 4, y1 + 4), f"{prefix}{number} {region['score']:.2f}", fill=(255, 255, 255),
-                  stroke_width=2, stroke_fill=(0, 0, 0))
+    base = Image.fromarray(np.uint8(np.clip(rgb * (1 - alpha) + colored * alpha, 0, 255)))
     Image.fromarray(colored).save(heatmap_path, compress_level=2)
-    overlay.save(overlay_path, compress_level=2)
+    for regions, prefix, overlay_path in boxes:
+        overlay = base.copy() if len(boxes) > 1 else base
+        draw_ranked_boxes(overlay, regions, prefix)
+        overlay.save(overlay_path, compress_level=2)
 
 
 def learned_analysis(
@@ -132,15 +130,20 @@ def learned_analysis(
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = {"learned_heatmap": output_dir / "learned_heatmap.png",
              "learned_overlay": output_dir / "learned_overlay.png"}
-    _save_map(rgb, _to_pixels(smoothed, height, width), calibrated or candidates,
-              "L" if calibrated else "C", paths["learned_heatmap"], paths["learned_overlay"])
+    boxes = [(calibrated or candidates, "L" if calibrated else "C", paths["learned_overlay"])]
+    if calibrated:
+        # The main overlay shows the calibrated regions; the ranked candidates get an overlay of
+        # their own, so C1, C2... can be seen on the photo too, not only as coordinates.
+        paths["learned_candidates_overlay"] = output_dir / "learned_candidates_overlay.png"
+        boxes.append((candidates, "C", paths["learned_candidates_overlay"]))
+    _save_map(rgb, _to_pixels(smoothed, height, width), boxes, paths["learned_heatmap"])
     if visual_heatmap is not None:
         rows, columns = smoothed.shape
         fused = _rank(0.5 * _rank(smoothed) + 0.5 * _rank(_pool_to_patches(visual_heatmap, rows, columns)))
         paths["fused_heatmap"] = output_dir / "fused_heatmap.png"
         paths["fused_overlay"] = output_dir / "fused_overlay.png"
-        _save_map(rgb, _to_pixels(fused, height, width), find_learned_regions(fused, candidate_rank), "F",
-                  paths["fused_heatmap"], paths["fused_overlay"])
+        _save_map(rgb, _to_pixels(fused, height, width),
+                  [(find_learned_regions(fused, candidate_rank), "F", paths["fused_overlay"])], paths["fused_heatmap"])
     return {
         "model": (f"frozen DINOv2 {backbone} patch features (blocks 3, 6, 9, 12) plus their differences "
                   "from the surrounding ring of patches and the image mean, with a logistic head"

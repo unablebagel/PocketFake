@@ -6,7 +6,35 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
+
+TOP_BOX = (255, 214, 0)  # the most suspicious box: yellow and thicker, so "check this first" is obvious
+OTHER_BOX = (255, 255, 255)
+
+
+def draw_ranked_boxes(image: Image.Image, regions: list[dict[str, Any]], prefix: str) -> None:
+    """Outline regions in rank order with a numbered badge (prefix + rank) sized to the photo.
+
+    Labels scale with the image so they stay readable when a 12-24 MP overlay is shown a few hundred
+    pixels wide. Box 1 is drawn last, on top, in yellow with a thicker line; the rank is always in the
+    badge as text, so colour is never the only cue.
+    """
+    draw = ImageDraw.Draw(image)
+    width, height = image.size
+    font = ImageFont.load_default(size=max(16, min(width, height) // 28))
+    pad = max(4, font.size // 5)
+    for number, region in reversed(list(enumerate(regions, start=1))):
+        x1, y1, x2, y2 = region["bbox"]
+        colour = TOP_BOX if number == 1 else OTHER_BOX
+        line = max(3, min(width, height) // (180 if number == 1 else 360))
+        draw.rectangle((x1, y1, x2 - 1, y2 - 1), outline=colour, width=line)
+        text = f"{prefix}{number}"
+        left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
+        badge_w, badge_h = right - left + 2 * pad, bottom - top + 2 * pad
+        bx = min(max(0, x1), width - badge_w)
+        by = y1 - badge_h if y1 - badge_h >= 0 else min(y1, height - badge_h)  # above the box if it fits
+        draw.rectangle((bx, by, bx + badge_w, by + badge_h), fill=colour, outline=(0, 0, 0), width=2)
+        draw.text((bx + pad - left, by + pad - top), text, fill=(0, 0, 0), font=font)
 
 
 def colorize_heatmap(values: np.ndarray) -> np.ndarray:
@@ -37,11 +65,7 @@ def save_visualizations(
     alpha = (0.15 + 0.55 * heatmap)[..., None]
     overlay = np.uint8(np.clip(original * (1.0 - alpha) + colored * alpha, 0, 255))
     overlay_image = Image.fromarray(overlay)
-    draw = ImageDraw.Draw(overlay_image)
-    for number, region in enumerate(regions, start=1):
-        x1, y1, x2, y2 = region["bbox"]
-        draw.rectangle((x1, y1, x2 - 1, y2 - 1), outline=(255, 255, 255), width=3)
-        draw.text((x1 + 4, y1 + 4), f"R{number} {region['score']:.2f}", fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
+    draw_ranked_boxes(overlay_image, regions, "R")
 
     residual_limit = float(np.quantile(np.abs(residual), 0.99)) + 1e-9
     residual_image = np.uint8(np.clip(127.5 + residual * (127.5 / residual_limit), 0, 255))
