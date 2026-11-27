@@ -51,13 +51,13 @@ def save_visualizations(
         "overlay": output_dir / "overlay.png",
         "noise_residual": output_dir / "noise_residual.png",
     }
-    Image.fromarray(original).save(paths["analyzed_image"])
-    Image.fromarray(colored).save(paths["heatmap"])
-    overlay_image.save(paths["overlay"])
-    Image.fromarray(residual_image, mode="L").save(paths["noise_residual"])
+    Image.fromarray(original).save(paths["analyzed_image"], compress_level=2)
+    Image.fromarray(colored).save(paths["heatmap"], compress_level=2)
+    overlay_image.save(paths["overlay"], compress_level=2)
+    Image.fromarray(residual_image, mode="L").save(paths["noise_residual"], compress_level=2)
     for name, values in component_maps.items():
         component_path = output_dir / f"{name}_heatmap.png"
-        Image.fromarray(colorize_heatmap(values)).save(component_path)
+        Image.fromarray(colorize_heatmap(values)).save(component_path, compress_level=2)
         paths[f"{name}_heatmap"] = component_path
     return {name: str(path.resolve()) for name, path in paths.items()}
 
