@@ -29,6 +29,7 @@ Usage: python scripts/train_patch_head.py
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import io
 import json
 from pathlib import Path
@@ -69,8 +70,9 @@ def _load(path: Path) -> np.ndarray:
 
 def load_pair(case: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Oriented edit, aligned original, and paired-difference mask."""
-    edited_path = next(iter(sorted(case.glob("edited.*"))))
-    original = _load(next(iter(sorted(case.glob("original.*")))))
+    # Only formats Pillow reads: case_B001 also holds HEIC copies, which sort before .JPG.
+    edited_path = next(path for path in sorted(case.glob("edited.*")) if path.suffix.lower() in IMAGE_SUFFIXES)
+    original = _load(next(path for path in sorted(case.glob("original.*")) if path.suffix.lower() in IMAGE_SUFFIXES))
     for transpose in (True, False):
         image = Image.open(edited_path)
         edited = np.asarray((ImageOps.exif_transpose(image) if transpose else image).convert("RGB"))
@@ -256,13 +258,16 @@ def main() -> None:
                         help="torch.hub DINOv2 model, e.g. dinov2_vitb14; use a separate --cache, --save and --loo-heads")
     parser.add_argument("--reshares", action="store_true",
                         help="also train and evaluate on simulated re-shares and WhatsApp copies")
+    parser.add_argument("--exclude", nargs="+", default=[], metavar="PATTERN",
+                        help="case folder names to leave out of training and evaluation, e.g. case_A00? 'case_E*'")
     args = parser.parse_args()
     torch.manual_seed(0)
     from pocketfake.learned.analysis import find_learned_regions
 
     extractor = DinoPatchFeatures(args.backbone)
     cases = [case for case in sorted(APPLE.glob("case_*"))
-             if list(case.glob("original.*")) and list(case.glob("edited.*"))]
+             if list(case.glob("original.*")) and list(case.glob("edited.*"))
+             and not any(fnmatch.fnmatch(case.name, pattern) for pattern in args.exclude)]
     photos = untouched_photos()
     copies = whatsapp_copies(photos) if args.reshares else {}
     print(f"Sampling rows from {len(cases)} Apple pairs, {len(photos)} untouched photos and "
