@@ -187,31 +187,7 @@ Each head scored the set once (`scripts/score_test_set.py`, records in `output/r
 
 ## Retired iPhone test set (until 2026-11-27)
 
-Retired because the previous head was chosen with it, and it had been scored under ViT-S, ViT-B, TruFor and the 53-pair head. Now in `dataset/apple/test_old/`; the record is `output/test_set/summary.json`.
-
-`dataset/apple/test_old/test_A001`–`test_A010`: 10 Clean Up pairs from an iPhone 18 Pro (iOS 27), captured 2026-09-24. Every edit carries Apple's Clean Up declaration and every original has none. Training, the context experiments and the held-out renders read only `dataset/apple/case_*` and `untouched/`, so these pairs are never trained or tuned on.
-
-`scripts/score_test_set.py` scored them once with the shipped head and its shipped threshold (0.8003). The record is `output/test_set/summary.json`, with one sheet per pair. The script refuses to overwrite an existing record; rerun it with `--force` only if the test set itself changes, never to try another model on it. A future model should be compared on this set once, after all its choices are fixed on the training cases.
-
-The edits are small: 0.17–2.1% of the frame (training edits mostly 1–10%).
-
-| | Test set (10 iPhone 18 Pro pairs) | Held-out estimate (14 iPhone-source training cases) |
-|---|---|---|
-| Mean / median patch AUROC | 0.945 / 0.971 | 0.825 / 0.940 |
-| Top candidate on the edit | **6 / 10** | 8 / 14 |
-| Edit among the top 3 candidates | 7 / 10 | – |
-| Hottest patch inside the edit | 4 / 10 | 8 / 14 |
-| Edits with a calibrated region on the edit | 6 / 10 | – |
-| Calibrated regions off the edit | 11, in 5 photos | – |
-| Image score ≥ 0.90 | 2 / 10 | 17 / 28 (native, all sources) |
-| Image score: edit vs own original | 0.80 | 0.87 (native, all sources) |
-
-- **The top-candidate rate (60%) matches the held-out estimate (57%)**, which suggests the held-out numbers are not badly overfitted by the design choices made on those cases.
-- **AUROC is inflated by the small edits**: almost every patch is an easy negative. Top-2% precision is capped by edit size (a 0.25% edit can fill at most 12.5% of the top 2%); against that cap the head reaches 52% on average, and 95–96% on A007 and A008.
-- **Misses:** A003 (fill inside a wall of repeated lanterns, the same failure class as D001 and D002), A010 (a hanging object removed against plain sky: the map is almost flat), and A006 (partial).
-- **False highlights remain:** A001 and A008 each raise 4 calibrated regions off the edit, and 4 of 10 edits raise no calibrated region. Ranked candidates are more useful than calibrated regions here.
-- **The whole-image score does not work at this edit size.**
-- One phone model, and 10 cases: one case moves a rate by 10 points.
+10 Clean Up pairs from an iPhone 18 Pro (iOS 27, edits 0.17–2.1% of the frame), never trained on. Retired on 2026-11-27 because the previous head was chosen with it, and removed from the repository on 2026-11-28 (recover with `git checkout f4153b6 -- dataset/apple/test_old`). Every "independent test set" figure in summary items 8, 9 and 11, in the second table under "Current shipped head" and in the TruFor test-set table refers to these pairs. With the shipped head of the time, the top candidate landed on the edit in 6 of 10, against a held-out estimate of 8 of 14. The misses were A003 (repeated lanterns) and A010 (plain sky), and the whole-image score did not work at this edit size.
 
 ## TruFor benchmark
 
@@ -398,5 +374,5 @@ The shipped head scored the 20 E pairs once before they were trained on (`script
 
 ## Housekeeping
 
-- `dataset/apple/case_A002/edited.jpg` has an uncommitted change. The pixels are identical, but Windows added an `Orientation=8` tag, which breaks `compare`. The training script works around it; restore the file with `git checkout -- dataset/apple/case_A002/edited.jpg` unless the change was intended.
-- Downloaded weights live in the gitignored `models/` folder (LaMa, and TruFor in `models/trufor/`) and in the `torch.hub` cache (DINOv2).
+- Downloaded weights live in the gitignored `models/` folder (TruFor in `models/trufor/`) and in the `torch.hub` cache (DINOv2).
+- The `output/` run records cited above were cleared on 2026-11-28. Rerun the named script to regenerate a record; do not rerun `score_test_set.py` on `dataset/apple/test/` just to restore one.
