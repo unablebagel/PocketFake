@@ -1,111 +1,64 @@
-# DF-Team-K9ines
+# PocketFake
 
-![Police K9 dog](hero.jpeg)
+PocketFake looks for local generative edits in photos, such as an object removed with Apple Photos Clean Up or Samsung Galaxy AI. It shows where in the photo an edit is likely to be, gives the photo an image score, and reads any edit declaration stored in the file's metadata.
 
-Photos are organized under `dataset/<source>/<case>/`, with source folders `apple`, `gemini`, `local`, and `samsung`.
+**Results are leads for an examiner, not proof.** A hot spot means "look here", and finding nothing does not mean the photo is unedited.
 
-Samsung cases are in `dataset/samsung/` (`case_A001` through `case_A009`):
+## Setup
 
-- `case_A003`: unedited control (`original.jpg` only).
-
-`dataset/gemini/case_A001` contains the Gemini magic eraser edit (`edited.jpg`) and its `original.jpg`.
-
-Paired cases contain `original.jpg` and `edited.jpg`.
-
-Remove any bottom watermark before analysis.
-
-## Instructions
-
-Run in PowerShell from the repository root:
+You need Windows, Python 3.10 or newer, about 4 GB of free disk space and internet access for the first run. Run every command in PowerShell from the repository folder.
 
 ```powershell
-python -m pip install -r requirements.txt
-
-python -m pocketfake analyze dataset\samsung\case_A001\edited.jpg `
-  --output output\samsung\case_A001\analysis `
-  --profile visual
-
-python -m pocketfake compare `
-  dataset\samsung\case_A001\edited.jpg `
-  dataset\samsung\case_A001\original.jpg `
-  --report output\samsung\case_A001\analysis\report.json `
-  --output output\samsung\case_A001\comparison
-```
-
-For the learned detector, which is trained on real Apple Clean Up pairs, install the optional `learned` extra and add `--learned`:
-
-```powershell
-python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -e .[learned]
-python -m pocketfake analyze dataset\apple\case_A003\edited.jpg --output output\apple\case_A003\analysis --learned
-```
-
-This writes `learned_overlay.png`, the primary pixel evidence, and `fused_overlay.png`, which combines it with the visual profile. Retrain with `python scripts\train_patch_head.py` after adding Apple pairs or photos in `dataset\apple\untouched`.
-
-Metadata is a fallback only. `provenance` reads Apple Clean Up credits, IPTC digital source types, and C2PA manifests from any container, including HEIC, but these can be stripped or forged:
-
-```powershell
-python -m pocketfake provenance dataset\apple\case_B001\edited.JPG
-```
-
-`analyze` also records this under `provenance` in `report.json`, after the pixel evidence. See [docs/apple-clean-up-detection.md](docs/apple-clean-up-detection.md) for results and the evidence ladder.
-
-Replace the source, case, and filename as needed. For `case_A003`, analyze `original.jpg` and skip comparison.
-
-The default `visual` profile prioritizes pixel-level fill-boundary evidence. It produces separate heatmaps for duplicated texture, pattern continuity, lighting seams, localized softness, shadow residuals, and reflection residuals. These are examiner leads rather than proof of editing. Use `--profile statistical` to preserve the legacy noise, texture, frequency, and JPEG fusion as the primary heatmap.
-
-## Dashboard
-
-A local web page that runs the learned detector on one photo: pick a JPEG or PNG, click **Analyze**, and see the heatmaps, image score, candidate regions and metadata verdict. It calls the same `analyze_image` function as the command line. Install the `app` extra beside `learned`, then start it:
-
-```powershell
+git clone https://github.com/unablebagel/DF-Team-K9ines.git
+cd DF-Team-K9ines
+python -m venv .venv
+.venv\Scripts\python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 .venv\Scripts\python -m pip install -e .[learned,app]
+```
+
+The first analysis downloads the DINOv2 model (about 330 MB).
+
+## Run the dashboard
+
+```powershell
 .venv\Scripts\python -m streamlit run pocketfake\app.py
 ```
 
-Each analysis saves the upload's exact bytes and writes its outputs to a new temporary folder. Run it locally only: case photos are evidence, so do not deploy the app to a public server.
+A browser tab opens at <http://localhost:8501>. Choose a JPEG or PNG, click **Analyze** and wait about 1–2 minutes. You get:
 
-See the [user guide](docs/user-guide.md) for setup, how to read the results, the command line and troubleshooting.
+- **Heatmaps** (Learned, Fused, Handcrafted): red is more suspicious. Numbered boxes rank the areas to check, box 1 first.
+- **Image score** (0 to 1): 0.90 or above is a strong lead.
+- **Metadata verdict**: whether the file declares an edit, for example `declared_apple_clean_up`. Metadata can be stripped or forged, so use it only to back up the pixel evidence.
+- **Download report.json**: the full report.
 
-## Things to do
+Press `Ctrl+C` in the terminal to stop it. Run it locally only, and never click Streamlit's **Deploy** button: case photos are evidence.
 
-- [ ] @1wannad13: populate `dataset/local/` with original/edited image pairs.
-- [ ] @cwj-axels: add more original/edited image pairs to `dataset/gemini/`.
-- [ ] @reirae: populate `dataset/apple/` with original/edited image pairs.
+## Run from the command line
 
-Use sequential case folders within each source (e.g. `case_A001`, `case_A002`) with `original.jpg` and `edited.jpg`. Run the analysis and comparison commands above for each pair.
-
-All members should record any inaccuracies, testing difficulties, or tool weaknesses in a `notes.md` file inside the relevant case folder. Include the edit made, command/settings used, expected vs. actual results, and relevant output paths or screenshots (e.g. missed edits, false positives, or missing overlay markings).
-
-- [ ] Investigate missed detection in `dataset/samsung/case_A004`: only a word was edited, making the modification difficult to spot, and the overlay shows no markings.
-- [ ] Evaluate detection of small text edits using Samsung `case_A004`, checking patch size, stride, and detection thresholds against the original image while monitoring false positives on unedited controls.
-
-### Compare with existing tools
-
-All members should test their edited images with each tool below and compare the results with PocketFake:
-
-- [Hive](https://hivemoderation.com/ai-generated-content-detection)
-- [DeepAI](https://deepai.org/ai-image-detector)
-- [ZeroGPT](https://www.zerogpt.com/ai-image-detector)
-- [Illuminarty](https://app.illuminarty.ai/)
-- [TruthScan](https://truthscan.com/ai-image-detector)
-- [Scanly](https://scanly.co/authenticity)
-
-Record the tool, test date, verdict/score, and any inaccuracies or testing difficulties in each case's `notes.md`, with screenshots where useful. If a tool cannot be tested, note the reason.
-
-## Residual profiles and tests
-
-The default `balanced` residual profile checks PNG files for locally broken JPEG DCT
-coefficient consistency, including JPEG history retained after conversion to PNG.
-Use `--residual-profile legacy` to reproduce the old detector or `--residual-profile contextual`
-for experimental content-matched noise analysis. Scores are anomaly strengths, not
-probabilities of AI editing.
+Analyze one photo:
 
 ```powershell
-python scripts/dataset_audit.py dataset --residual-profile balanced --output output/refinement/balanced
-python scripts/evaluate_dataset.py dataset
-python -m unittest discover -s tests -v
+.venv\Scripts\python -m pocketfake analyze dataset\apple\case_B001\edited.JPG --output output\check --learned
 ```
 
-Comparison masks are derived automatically from original/edited pairs and need
-manual review. They are not exact ground-truth masks.
+Read only the metadata:
+
+```powershell
+.venv\Scripts\python -m pocketfake provenance dataset\apple\case_B001\edited.JPG
+```
+
+Compare an edited photo with its original:
+
+```powershell
+.venv\Scripts\python -m pocketfake compare dataset\samsung\case_A001\edited.jpg dataset\samsung\case_A001\original.jpg --output output\samsung\case_A001\comparison
+```
+
+## Dataset
+
+Photos are in `dataset\<source>\<case>\` (sources: `apple`, `gemini`, `local`, `samsung`). Each case holds `original.jpg` and `edited.jpg`. Record what you tested, and any misses or false alarms, in the case's `notes.md`.
+
+## Tips
+
+- Analyze the original file, not a screenshot, a re-saved copy or one sent through a messaging app.
+- Don't commit `output\` or `.venv` to git.
+- Detection is weaker on very small edits, busy textures and plain sky. See [docs/apple-clean-up-detection.md](docs/apple-clean-up-detection.md) for test results.
