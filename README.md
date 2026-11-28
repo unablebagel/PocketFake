@@ -9,8 +9,8 @@ PocketFake looks for local generative edits in photos, such as an object removed
 You need Windows, Python 3.10 or newer, about 4 GB of free disk space and internet access for the first run. Run every command in PowerShell from the repository folder.
 
 ```powershell
-git clone https://github.com/unablebagel/DF-Team-K9ines.git
-cd DF-Team-K9ines
+git clone https://github.com/unablebagel/PocketFake.git
+cd PocketFake
 python -m venv .venv
 .venv\Scripts\python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 .venv\Scripts\python -m pip install -e .[learned,app]
