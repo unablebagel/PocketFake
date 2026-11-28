@@ -57,6 +57,8 @@ Compare an edited photo with its original:
 
 Photos are in `dataset\<source>\<case>\` (sources: `apple`, `gemini`, `local`, `samsung`). Each case holds `original.jpg` and `edited.jpg`. Record what you tested, and any misses or false alarms, in the case's `notes.md`.
 
+To add photos and retrain the learned detector, see [docs/adding-training-data.md](docs/adding-training-data.md).
+
 ## Tips
 
 - Analyze the original file, not a screenshot, a re-saved copy or one sent through a messaging app.
